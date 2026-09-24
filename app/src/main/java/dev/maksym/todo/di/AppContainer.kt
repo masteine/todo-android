@@ -1,0 +1,47 @@
+package dev.maksym.todo.di
+
+import android.content.Context
+import androidx.room.Room
+import dev.maksym.todo.data.AppDatabase
+import dev.maksym.todo.data.TaskRepository
+import dev.maksym.todo.reminders.NoOpReminderScheduler
+import dev.maksym.todo.reminders.ReminderScheduler
+import dev.maksym.todo.widget.NoOpWidgetUpdater
+import dev.maksym.todo.widget.WidgetUpdater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+
+class AppContainer(context: Context) {
+
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val clock: Clock = SystemZoneClock()
+
+    private val database = Room.databaseBuilder(
+        context.applicationContext,
+        AppDatabase::class.java,
+        "todo.db"
+    ).build()
+
+    val widgetUpdater: WidgetUpdater = NoOpWidgetUpdater()
+
+    val reminderScheduler: ReminderScheduler = NoOpReminderScheduler()
+
+    val taskRepository: TaskRepository = TaskRepository(
+        dao = database.taskDao(),
+        scheduler = reminderScheduler,
+        widgetUpdater = widgetUpdater,
+        clock = clock
+    )
+}
+
+/** Zone is never cached: getZone() re-reads ZoneId.systemDefault() on every call, so a live TIMEZONE_CHANGED is picked up without recreating the clock. */
+private class SystemZoneClock : Clock() {
+    override fun getZone(): ZoneId = ZoneId.systemDefault()
+    override fun withZone(zone: ZoneId): Clock = this
+    override fun instant(): Instant = Instant.now()
+}

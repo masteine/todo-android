@@ -1,2 +1,9 @@
 .omx
 .omc
+build/
+.gradle/
+local.properties
+*.jks
+*.keystore
+keystore.properties
+.idea/
