@@ -1,0 +1,140 @@
+package dev.maksym.todo.ui.sheet
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.maksym.todo.data.Task
+import dev.maksym.todo.data.TaskRepository
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
+
+data class TaskSheetUiState(
+    val originalTask: Task? = null,
+    val title: String = "",
+    val notes: String = "",
+    val dueDate: Long? = null,
+    val dueTime: Int? = null,
+    val priority: Int = 0,
+    val expanded: Boolean = false,
+    val titleError: Boolean = false
+) {
+    val isEditing: Boolean get() = originalTask != null
+}
+
+sealed interface TaskSheetEvent {
+    data object Saved : TaskSheetEvent
+    data object Deleted : TaskSheetEvent
+}
+
+class TaskSheetViewModel(
+    private val repository: TaskRepository,
+    private val clock: Clock
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(TaskSheetUiState())
+    val uiState: StateFlow<TaskSheetUiState> = _uiState.asStateFlow()
+
+    private val _events = Channel<TaskSheetEvent>(Channel.BUFFERED)
+    val events: Flow<TaskSheetEvent> = _events.receiveAsFlow()
+
+    fun startCreate(dueDate: Long?, priority: Int) {
+        _uiState.value = TaskSheetUiState(dueDate = dueDate, priority = priority)
+    }
+
+    fun startEdit(task: Task) {
+        _uiState.value = TaskSheetUiState(
+            originalTask = task,
+            title = task.title,
+            notes = task.notes.orEmpty(),
+            dueDate = task.dueDate,
+            dueTime = task.dueTime,
+            priority = task.priority,
+            expanded = true
+        )
+    }
+
+    fun setTitle(title: String) {
+        _uiState.update { it.copy(title = title, titleError = false) }
+    }
+
+    fun setNotes(notes: String) {
+        _uiState.update { it.copy(notes = notes) }
+    }
+
+    fun togglePriority() {
+        _uiState.update { it.copy(priority = if (it.priority == 1) 0 else 1) }
+    }
+
+    fun setDueToday() {
+        _uiState.update { it.copy(dueDate = LocalDate.now(clock).toEpochDay()) }
+    }
+
+    fun setDueTomorrow() {
+        _uiState.update { it.copy(dueDate = LocalDate.now(clock).plusDays(1).toEpochDay()) }
+    }
+
+    // Invariant: dueTime != null requires dueDate != null (also enforced in TaskRepository),
+    // so clearing the date must clear the time atomically or save() would throw.
+    fun clearDueDate() {
+        _uiState.update { it.copy(dueDate = null, dueTime = null) }
+    }
+
+    fun expand() {
+        _uiState.update { it.copy(expanded = true) }
+    }
+
+    fun save() {
+        val state = _uiState.value
+        val trimmedTitle = state.title.trim()
+        if (trimmedTitle.isEmpty()) {
+            _uiState.update { it.copy(titleError = true) }
+            return
+        }
+        viewModelScope.launch {
+            val original = state.originalTask
+            if (original == null) {
+                repository.createTask(
+                    title = trimmedTitle,
+                    notes = state.notes.ifBlank { null },
+                    dueDate = state.dueDate,
+                    dueTime = state.dueTime,
+                    priority = state.priority
+                )
+            } else {
+                repository.updateTask(
+                    original.copy(
+                        title = trimmedTitle,
+                        notes = state.notes.ifBlank { null },
+                        dueDate = state.dueDate,
+                        dueTime = state.dueTime,
+                        priority = state.priority
+                    )
+                )
+            }
+            _events.send(TaskSheetEvent.Saved)
+        }
+    }
+
+    fun delete() {
+        val id = _uiState.value.originalTask?.id ?: return
+        viewModelScope.launch {
+            repository.deleteTask(id)
+            _events.send(TaskSheetEvent.Deleted)
+        }
+    }
+
+    companion object {
+        fun factory(repository: TaskRepository, clock: Clock) = viewModelFactory {
+            initializer { TaskSheetViewModel(repository, clock) }
+        }
+    }
+}

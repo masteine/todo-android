@@ -1,10 +1,8 @@
 package dev.maksym.todo.data
 
-import dev.maksym.todo.reminders.ReminderScheduler
-import dev.maksym.todo.widget.WidgetUpdater
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
+import dev.maksym.todo.testutil.FakeReminderScheduler
+import dev.maksym.todo.testutil.FakeTaskDao
+import dev.maksym.todo.testutil.FakeWidgetUpdater
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,59 +17,16 @@ import java.time.ZoneOffset
 
 class TaskRepositoryTest {
 
-    private class FakeDao : TaskDao {
-        val tasks = mutableMapOf<Long, Task>()
-        private var nextId = 1L
-        private val flow = MutableStateFlow<List<Task>>(emptyList())
-
-        override suspend fun insert(task: Task): Long {
-            val id = nextId++
-            tasks[id] = task.copy(id = id)
-            flow.value = tasks.values.toList()
-            return id
-        }
-
-        override suspend fun update(task: Task) {
-            tasks[task.id] = task
-            flow.value = tasks.values.toList()
-        }
-
-        override suspend fun delete(task: Task) {
-            tasks.remove(task.id)
-            flow.value = tasks.values.toList()
-        }
-
-        override suspend fun getById(id: Long): Task? = tasks[id]
-
-        override fun observeByFilter(filterCode: Int, today: Long, weekEnd: Long): Flow<List<Task>> =
-            flow.map { list -> list.filter { !it.isDone } }
-
-        override fun observeArchive(): Flow<List<Task>> = flow.map { list -> list.filter { it.isDone } }
-    }
-
-    private class FakeScheduler : ReminderScheduler {
-        val scheduled = mutableListOf<Long>()
-        val cancelled = mutableListOf<Long>()
-        override fun schedule(task: Task) { scheduled.add(task.id) }
-        override fun cancel(taskId: Long) { cancelled.add(taskId) }
-        override suspend fun syncAll() = Unit
-    }
-
-    private class FakeWidgetUpdater : WidgetUpdater {
-        var updateCount = 0
-        override suspend fun requestUpdate() { updateCount++ }
-    }
-
-    private lateinit var dao: FakeDao
-    private lateinit var scheduler: FakeScheduler
+    private lateinit var dao: FakeTaskDao
+    private lateinit var scheduler: FakeReminderScheduler
     private lateinit var widgetUpdater: FakeWidgetUpdater
     private lateinit var repository: TaskRepository
     private val fixedClock: Clock = Clock.fixed(Instant.parse("2026-09-24T10:00:00Z"), ZoneOffset.UTC)
 
     @Before
     fun setUp() {
-        dao = FakeDao()
-        scheduler = FakeScheduler()
+        dao = FakeTaskDao()
+        scheduler = FakeReminderScheduler()
         widgetUpdater = FakeWidgetUpdater()
         repository = TaskRepository(dao, scheduler, widgetUpdater, fixedClock)
     }

@@ -1,3 +1,25 @@
 <resources>
     <string name="app_name">TODO</string>
+    <string name="cd_add_task">Додати завдання</string>
+    <string name="cd_archive">Архів</string>
+    <string name="cd_back">Назад</string>
+    <string name="cd_delete_forever">Видалити назавжди</string>
+    <string name="empty_today">Нічого на сьогодні</string>
+    <string name="empty_archive">Архів порожній</string>
+    <string name="filter_today">Сьогодні</string>
+    <string name="filter_week_priority">Пріоритетні на тиждень</string>
+    <string name="filter_no_date">Без дати</string>
+    <string name="filter_all_active">Усі</string>
+    <string name="task_hint">Завдання</string>
+    <string name="notes_hint">Нотатки</string>
+    <string name="chip_today">Сьогодні</string>
+    <string name="chip_tomorrow">Завтра</string>
+    <string name="chip_priority">!</string>
+    <string name="action_more_details">Детальніше</string>
+    <string name="action_clear_date">Прибрати дату</string>
+    <string name="action_delete">Видалити</string>
+    <string name="action_save">Зберегти</string>
+    <string name="action_restore">Відновити</string>
+    <string name="snackbar_completed">Виконано: %1$s</string>
+    <string name="snackbar_undo">Скасувати</string>
 </resources>

@@ -1,0 +1,104 @@
+package dev.maksym.todo.ui.sheet
+
+import dev.maksym.todo.data.TaskRepository
+import dev.maksym.todo.testutil.FakeReminderScheduler
+import dev.maksym.todo.testutil.FakeTaskDao
+import dev.maksym.todo.testutil.FakeWidgetUpdater
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+class TaskSheetViewModelTest {
+
+    private lateinit var dao: FakeTaskDao
+    private lateinit var repository: TaskRepository
+    private lateinit var viewModel: TaskSheetViewModel
+    private val clock: Clock = Clock.fixed(Instant.parse("2026-09-24T10:00:00Z"), ZoneOffset.UTC)
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        dao = FakeTaskDao()
+        repository = TaskRepository(dao, FakeReminderScheduler(), FakeWidgetUpdater(), clock)
+        viewModel = TaskSheetViewModel(repository, clock)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `saving a blank title reports an error and does not create a task`() = runTest {
+        viewModel.setTitle("   ")
+
+        viewModel.save()
+
+        assertTrue(viewModel.uiState.value.titleError)
+        assertTrue(dao.tasks.isEmpty())
+    }
+
+    @Test
+    fun `save creates a new task with the entered fields`() = runTest {
+        viewModel.setTitle("Buy milk")
+        viewModel.setDueToday()
+
+        viewModel.save()
+
+        val saved = dao.tasks.values.single()
+        assertEquals("Buy milk", saved.title)
+        assertEquals(LocalDate.now(clock).toEpochDay(), saved.dueDate)
+    }
+
+    @Test
+    fun `startEdit loads the task and save updates it`() = runTest {
+        val id = repository.createTask(title = "Original")
+        val task = dao.tasks.getValue(id)
+
+        viewModel.startEdit(task)
+        viewModel.setTitle("Updated")
+        viewModel.save()
+
+        assertEquals("Updated", dao.tasks.getValue(id).title)
+    }
+
+    @Test
+    fun `clearing the due date also clears the due time`() = runTest {
+        val id = repository.createTask(title = "task", dueDate = 100L, dueTime = 540)
+        val task = dao.tasks.getValue(id)
+        viewModel.startEdit(task)
+
+        viewModel.clearDueDate()
+
+        assertNull(viewModel.uiState.value.dueDate)
+        assertNull(viewModel.uiState.value.dueTime)
+
+        viewModel.save()
+
+        val saved = dao.tasks.getValue(id)
+        assertNull(saved.dueDate)
+        assertNull(saved.dueTime)
+    }
+
+    @Test
+    fun `delete removes the task being edited`() = runTest {
+        val id = repository.createTask(title = "task")
+        viewModel.startEdit(dao.tasks.getValue(id))
+
+        viewModel.delete()
+
+        assertTrue(dao.tasks.isEmpty())
+    }
+}
