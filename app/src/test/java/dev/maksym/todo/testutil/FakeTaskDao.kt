@@ -39,4 +39,7 @@ class FakeTaskDao : TaskDao {
     }
 
     override fun observeArchive(): Flow<List<Task>> = flow.map { list -> list.filter { it.isDone } }
+
+    override suspend fun getActiveWithReminders(): List<Task> =
+        tasks.values.filter { !it.isDone && it.dueDate != null && it.dueTime != null }
 }

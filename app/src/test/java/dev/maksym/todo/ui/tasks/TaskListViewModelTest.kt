@@ -82,4 +82,13 @@ class TaskListViewModelTest {
         assertFalse(dao.tasks.getValue(id).isDone)
         assertTrue(viewModel.uiState.value.tasks.any { it.id == id })
     }
+
+    @Test
+    fun `uiState reports whether notifications are allowed`() = runTest {
+        val denied = TaskListViewModel(repository, clock, notificationsAllowed = { false })
+        val granted = TaskListViewModel(repository, clock, notificationsAllowed = { true })
+
+        assertFalse(denied.uiState.value.notificationsAllowed)
+        assertTrue(granted.uiState.value.notificationsAllowed)
+    }
 }

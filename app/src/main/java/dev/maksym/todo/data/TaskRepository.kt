@@ -22,6 +22,8 @@ class TaskRepository(
 
     suspend fun getTask(id: Long): Task? = dao.getById(id)
 
+    suspend fun getActiveTasksWithReminders(): List<Task> = dao.getActiveWithReminders()
+
     suspend fun createTask(
         title: String,
         notes: String? = null,

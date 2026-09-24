@@ -1,6 +1,7 @@
 package dev.maksym.todo.ui.sheet
 
 import dev.maksym.todo.data.TaskRepository
+import dev.maksym.todo.testutil.FakePermissionRequester
 import dev.maksym.todo.testutil.FakeReminderScheduler
 import dev.maksym.todo.testutil.FakeTaskDao
 import dev.maksym.todo.testutil.FakeWidgetUpdater
@@ -24,6 +25,7 @@ class TaskSheetViewModelTest {
 
     private lateinit var dao: FakeTaskDao
     private lateinit var repository: TaskRepository
+    private lateinit var permissionRequester: FakePermissionRequester
     private lateinit var viewModel: TaskSheetViewModel
     private val clock: Clock = Clock.fixed(Instant.parse("2026-09-24T10:00:00Z"), ZoneOffset.UTC)
 
@@ -32,7 +34,8 @@ class TaskSheetViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         dao = FakeTaskDao()
         repository = TaskRepository(dao, FakeReminderScheduler(), FakeWidgetUpdater(), clock)
-        viewModel = TaskSheetViewModel(repository, clock)
+        permissionRequester = FakePermissionRequester()
+        viewModel = TaskSheetViewModel(repository, clock, permissionRequester)
     }
 
     @After
@@ -100,5 +103,27 @@ class TaskSheetViewModelTest {
         viewModel.delete()
 
         assertTrue(dao.tasks.isEmpty())
+    }
+
+    @Test
+    fun `saving a task without a time never requests the notification permission`() = runTest {
+        viewModel.setTitle("task")
+        viewModel.setDueToday()
+
+        viewModel.save()
+
+        assertEquals(0, permissionRequester.requestCount)
+    }
+
+    @Test
+    fun `setting a time for the first time requests the notification permission once`() = runTest {
+        viewModel.setTitle("task")
+        viewModel.setDueToday()
+
+        viewModel.setDueTime(9 * 60)
+        assertEquals(1, permissionRequester.requestCount)
+
+        viewModel.setDueTime(10 * 60)
+        assertEquals(1, permissionRequester.requestCount)
     }
 }

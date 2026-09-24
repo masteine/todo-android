@@ -44,4 +44,7 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks WHERE isDone = 1 ORDER BY completedAt DESC")
     fun observeArchive(): Flow<List<Task>>
+
+    @Query("SELECT * FROM tasks WHERE isDone = 0 AND dueDate IS NOT NULL AND dueTime IS NOT NULL")
+    suspend fun getActiveWithReminders(): List<Task>
 }

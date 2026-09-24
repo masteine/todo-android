@@ -23,7 +23,8 @@ import java.time.LocalDate
 data class TaskListUiState(
     val filter: TaskFilter = TaskFilter.TODAY,
     val tasks: List<Task> = emptyList(),
-    val today: Long = 0
+    val today: Long = 0,
+    val notificationsAllowed: Boolean = true
 )
 
 sealed interface TaskListEvent {
@@ -33,6 +34,7 @@ sealed interface TaskListEvent {
 class TaskListViewModel(
     private val repository: TaskRepository,
     private val clock: Clock,
+    private val notificationsAllowed: () -> Boolean = { true },
     initialFilter: TaskFilter = TaskFilter.TODAY
 ) : ViewModel() {
 
@@ -45,7 +47,12 @@ class TaskListViewModel(
     val uiState: StateFlow<TaskListUiState> = filter
         .flatMapLatest { f ->
             repository.observeTasks(f).map { tasks ->
-                TaskListUiState(filter = f, tasks = tasks, today = LocalDate.now(clock).toEpochDay())
+                TaskListUiState(
+                    filter = f,
+                    tasks = tasks,
+                    today = LocalDate.now(clock).toEpochDay(),
+                    notificationsAllowed = notificationsAllowed()
+                )
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, TaskListUiState(filter = initialFilter))
@@ -67,8 +74,9 @@ class TaskListViewModel(
     }
 
     companion object {
-        fun factory(repository: TaskRepository, clock: Clock) = viewModelFactory {
-            initializer { TaskListViewModel(repository, clock) }
-        }
+        fun factory(repository: TaskRepository, clock: Clock, notificationsAllowed: () -> Boolean) =
+            viewModelFactory {
+                initializer { TaskListViewModel(repository, clock, notificationsAllowed) }
+            }
     }
 }

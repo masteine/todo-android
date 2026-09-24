@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import dev.maksym.todo.data.AppDatabase
 import dev.maksym.todo.data.TaskRepository
-import dev.maksym.todo.reminders.NoOpReminderScheduler
+import dev.maksym.todo.reminders.AlarmReminderScheduler
 import dev.maksym.todo.reminders.ReminderScheduler
 import dev.maksym.todo.widget.NoOpWidgetUpdater
 import dev.maksym.todo.widget.WidgetUpdater
@@ -29,7 +29,11 @@ class AppContainer(context: Context) {
 
     val widgetUpdater: WidgetUpdater = NoOpWidgetUpdater()
 
-    val reminderScheduler: ReminderScheduler = NoOpReminderScheduler()
+    val reminderScheduler: ReminderScheduler = AlarmReminderScheduler(
+        context = context.applicationContext,
+        repositoryProvider = { taskRepository },
+        clock = clock
+    )
 
     val taskRepository: TaskRepository = TaskRepository(
         dao = database.taskDao(),

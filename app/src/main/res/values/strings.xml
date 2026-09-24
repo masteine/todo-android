@@ -22,4 +22,11 @@
     <string name="action_restore">Відновити</string>
     <string name="snackbar_completed">Виконано: %1$s</string>
     <string name="snackbar_undo">Скасувати</string>
+    <string name="cd_notifications_off">Нагадування вимкнено</string>
+    <string name="banner_exact_alarm">Точні нагадування вимкнено системою</string>
+    <string name="action_settings">Налаштування</string>
+    <string name="chip_time">Час</string>
+    <string name="action_clear_time">Прибрати час</string>
+    <string name="action_cancel">Скасувати</string>
+    <string name="action_ok">ОК</string>
 </resources>

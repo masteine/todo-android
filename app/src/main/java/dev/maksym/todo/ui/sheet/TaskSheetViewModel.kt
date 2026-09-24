@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.maksym.todo.data.Task
 import dev.maksym.todo.data.TaskRepository
+import dev.maksym.todo.reminders.PermissionRequester
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +38,8 @@ sealed interface TaskSheetEvent {
 
 class TaskSheetViewModel(
     private val repository: TaskRepository,
-    private val clock: Clock
+    private val clock: Clock,
+    private val permissionRequester: PermissionRequester
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TaskSheetUiState())
@@ -88,6 +90,15 @@ class TaskSheetViewModel(
         _uiState.update { it.copy(dueDate = null, dueTime = null) }
     }
 
+    // POST_NOTIFICATIONS is requested when a time is set for the first time, not at app start.
+    fun setDueTime(minutes: Int?) {
+        val wasUnset = _uiState.value.dueTime == null
+        _uiState.update { it.copy(dueTime = minutes) }
+        if (minutes != null && wasUnset) {
+            permissionRequester.requestPostNotifications()
+        }
+    }
+
     fun expand() {
         _uiState.update { it.copy(expanded = true) }
     }
@@ -133,8 +144,9 @@ class TaskSheetViewModel(
     }
 
     companion object {
-        fun factory(repository: TaskRepository, clock: Clock) = viewModelFactory {
-            initializer { TaskSheetViewModel(repository, clock) }
-        }
+        fun factory(repository: TaskRepository, clock: Clock, permissionRequester: PermissionRequester) =
+            viewModelFactory {
+                initializer { TaskSheetViewModel(repository, clock, permissionRequester) }
+            }
     }
 }
