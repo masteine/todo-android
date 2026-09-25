@@ -16,3 +16,10 @@ fun reminderInstant(dueDate: Long, dueTime: Int, zone: ZoneId): Instant {
     val time = LocalTime.of(dueTime / 60, dueTime % 60)
     return LocalDateTime.of(date, time).atZone(zone).toInstant()
 }
+
+/** The next 00:00:05 local time strictly after [now] (5s past midnight so "today" has already rolled over). */
+fun nextMidnightRefresh(now: Instant, zone: ZoneId): Instant {
+    val today = now.atZone(zone).toLocalDate()
+    val todayRefresh = today.atTime(0, 0, 5).atZone(zone).toInstant()
+    return if (todayRefresh.isAfter(now)) todayRefresh else today.plusDays(1).atTime(0, 0, 5).atZone(zone).toInstant()
+}

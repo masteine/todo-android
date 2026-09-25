@@ -7,7 +7,9 @@ import android.content.Intent
 import android.net.Uri
 import dev.maksym.todo.data.Task
 import dev.maksym.todo.data.TaskRepository
+import dev.maksym.todo.widget.MidnightRefreshReceiver
 import java.time.Clock
+import java.time.Instant
 
 interface ReminderScheduler {
     fun schedule(task: Task)
@@ -67,6 +69,12 @@ class AlarmReminderScheduler(
                 cancel(task.id)
             }
         }
+        scheduleMidnightRefresh(now)
+    }
+
+    private fun scheduleMidnightRefresh(now: Instant) {
+        val instant = nextMidnightRefresh(now, clock.zone)
+        scheduleAt(midnightPendingIntent(), instant.toEpochMilli())
     }
 
     private fun scheduleAt(pendingIntent: PendingIntent, triggerAtMillis: Long) {
@@ -94,6 +102,14 @@ class AlarmReminderScheduler(
             context,
             0,
             reminderIntent(taskId, dueDate, dueTime),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+    private fun midnightPendingIntent(): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, MidnightRefreshReceiver::class.java).apply { data = Uri.parse("todo://midnight") },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 }

@@ -6,7 +6,7 @@ import dev.maksym.todo.data.AppDatabase
 import dev.maksym.todo.data.TaskRepository
 import dev.maksym.todo.reminders.AlarmReminderScheduler
 import dev.maksym.todo.reminders.ReminderScheduler
-import dev.maksym.todo.widget.NoOpWidgetUpdater
+import dev.maksym.todo.widget.GlanceWidgetUpdater
 import dev.maksym.todo.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +27,7 @@ class AppContainer(context: Context) {
         "todo.db"
     ).build()
 
-    val widgetUpdater: WidgetUpdater = NoOpWidgetUpdater()
+    val widgetUpdater: WidgetUpdater = GlanceWidgetUpdater(context.applicationContext)
 
     val reminderScheduler: ReminderScheduler = AlarmReminderScheduler(
         context = context.applicationContext,

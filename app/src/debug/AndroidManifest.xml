@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug-only, used by WidgetHarnessTest to host a real AppWidgetHostView in-process. -->
+        <activity android:name=".widget.HarnessActivity" android:exported="false" />
+    </application>
+</manifest>
