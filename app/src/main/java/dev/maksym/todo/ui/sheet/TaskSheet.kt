@@ -1,5 +1,8 @@
 package dev.maksym.todo.ui.sheet
 
+import android.content.ActivityNotFoundException
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,11 +15,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -43,6 +49,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.maksym.todo.R
+import dev.maksym.todo.voice.SpeechToTextContract
+import dev.maksym.todo.voice.truncateForTitle
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,6 +63,16 @@ fun TaskSheet(
     val sheetState = rememberModalBottomSheetState()
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    val voiceUnavailableMessage = stringResource(R.string.voice_unavailable)
+
+    val speechLauncher = rememberLauncherForActivityResult(SpeechToTextContract()) { result ->
+        if (result != null) {
+            viewModel.setTitle(truncateForTitle(result))
+        } else {
+            Toast.makeText(context, voiceUnavailableMessage, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { onDismiss() }
@@ -80,6 +98,20 @@ fun TaskSheet(
                     keyboardController?.hide()
                     viewModel.save()
                 }),
+                trailingIcon = {
+                    IconButton(
+                        onClick = {
+                            try {
+                                speechLauncher.launch(Unit)
+                            } catch (e: ActivityNotFoundException) {
+                                Toast.makeText(context, voiceUnavailableMessage, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.testTag("sheet_voice_input")
+                    ) {
+                        Icon(Icons.Filled.Mic, contentDescription = stringResource(R.string.cd_voice_input))
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)

@@ -1,7 +1,10 @@
 package dev.maksym.todo.ui.quickadd
 
+import android.content.ActivityNotFoundException
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -29,6 +33,8 @@ import dev.maksym.todo.TodoApp
 import dev.maksym.todo.domain.TaskFilter
 import dev.maksym.todo.domain.defaultsFor
 import dev.maksym.todo.ui.theme.TodoTheme
+import dev.maksym.todo.voice.SpeechToTextContract
+import dev.maksym.todo.voice.truncateForTitle
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -39,21 +45,20 @@ class QuickAddActivity : ComponentActivity() {
         val container = (application as TodoApp).container
         val filterOrdinal = intent.getIntExtra(EXTRA_FILTER, TaskFilter.TODAY.ordinal)
         val filter = TaskFilter.entries[filterOrdinal]
+        val mode = intent.getStringExtra(EXTRA_MODE) ?: MODE_TEXT
         val defaults = defaultsFor(filter, LocalDate.now(container.clock).toEpochDay())
 
         setContent {
             TodoTheme {
                 var title by remember { mutableStateOf("") }
+                var voiceUnavailable by remember { mutableStateOf(false) }
                 val focusRequester = remember { FocusRequester() }
                 val keyboardController = LocalSoftwareKeyboardController.current
+                val context = LocalContext.current
+                val voiceUnavailableMessage = stringResource(R.string.voice_unavailable)
 
-                LaunchedEffect(Unit) {
-                    focusRequester.requestFocus()
-                    keyboardController?.show()
-                }
-
-                fun save() {
-                    val trimmed = title.trim()
+                fun save(text: String) {
+                    val trimmed = text.trim()
                     if (trimmed.isEmpty()) {
                         finish()
                         return
@@ -68,22 +73,60 @@ class QuickAddActivity : ComponentActivity() {
                     }
                 }
 
-                Surface(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        label = { Text(stringResource(R.string.task_hint)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = {
-                            keyboardController?.hide()
-                            save()
-                        }),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester)
-                            .testTag("quickadd_title_field")
-                    )
+                val speechLauncher = rememberLauncherForActivityResult(SpeechToTextContract()) { result ->
+                    if (result != null) {
+                        val recognized = truncateForTitle(result)
+                        if (mode == MODE_VOICE) {
+                            // Widget voice entry: auto-save, no confirmation step (3.7).
+                            Toast.makeText(context, recognized, Toast.LENGTH_SHORT).show()
+                            save(recognized)
+                        } else {
+                            title = recognized
+                        }
+                    } else {
+                        voiceUnavailable = true
+                    }
+                }
+
+                LaunchedEffect(mode) {
+                    if (mode == MODE_VOICE) {
+                        try {
+                            speechLauncher.launch(Unit)
+                        } catch (e: ActivityNotFoundException) {
+                            voiceUnavailable = true
+                        }
+                    }
+                }
+
+                LaunchedEffect(mode, voiceUnavailable) {
+                    if (mode != MODE_VOICE || voiceUnavailable) {
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    }
+                }
+
+                if (mode != MODE_VOICE || voiceUnavailable) {
+                    Surface(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                        OutlinedTextField(
+                            value = title,
+                            onValueChange = { title = it },
+                            label = {
+                                Text(
+                                    if (voiceUnavailable) voiceUnavailableMessage else stringResource(R.string.task_hint)
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = {
+                                keyboardController?.hide()
+                                save(title)
+                            }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focusRequester)
+                                .testTag("quickadd_title_field")
+                        )
+                    }
                 }
             }
         }

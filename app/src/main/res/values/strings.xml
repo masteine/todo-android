@@ -29,4 +29,10 @@
     <string name="action_clear_time">Прибрати час</string>
     <string name="action_cancel">Скасувати</string>
     <string name="action_ok">ОК</string>
+    <string name="cd_voice_input">Голосовий ввід</string>
+    <string name="voice_unavailable">Голосовий ввід недоступний</string>
+    <string name="shortcut_new_task_short">Нове завдання</string>
+    <string name="shortcut_new_task_long">Нове завдання</string>
+    <string name="shortcut_voice_short">Голосом</string>
+    <string name="shortcut_voice_long">Нове завдання голосом</string>
 </resources>
