@@ -217,30 +217,28 @@ fun TaskSheet(
                         minHeight = 96.dp
                     )
 
-                    if (uiState.dueDate != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TimeChipAndDialog(
-                                    time = uiState.dueTime,
-                                    emptyLabel = stringResource(R.string.chip_time),
-                                    clearLabel = stringResource(R.string.action_clear_time),
-                                    icon = Icons.Outlined.Schedule,
-                                    chipTag = "sheet_time_chip",
-                                    confirmTag = "sheet_time_confirm",
-                                    onTimeSelected = viewModel::setDueTime
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TimeChipAndDialog(
-                                    time = uiState.reminderTime,
-                                    emptyLabel = stringResource(R.string.chip_signal),
-                                    clearLabel = stringResource(R.string.action_clear_signal),
-                                    icon = Icons.Outlined.Notifications,
-                                    chipTag = "sheet_signal_chip",
-                                    confirmTag = "sheet_signal_confirm",
-                                    onTimeSelected = viewModel::setReminderTime
-                                )
-                            }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TimeChipAndDialog(
+                                time = uiState.dueTime,
+                                emptyLabel = stringResource(R.string.chip_time),
+                                clearLabel = stringResource(R.string.action_clear_time),
+                                icon = Icons.Outlined.Schedule,
+                                chipTag = "sheet_time_chip",
+                                confirmTag = "sheet_time_confirm",
+                                onTimeSelected = viewModel::setDueTime
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TimeChipAndDialog(
+                                time = uiState.reminderTime,
+                                emptyLabel = stringResource(R.string.chip_signal),
+                                clearLabel = stringResource(R.string.action_clear_signal),
+                                icon = Icons.Outlined.Notifications,
+                                chipTag = "sheet_signal_chip",
+                                confirmTag = "sheet_signal_confirm",
+                                onTimeSelected = viewModel::setReminderTime
+                            )
                         }
                     }
 

@@ -163,4 +163,35 @@ class TaskSheetViewModelTest {
         viewModel.setDueTime(10 * 60)
         assertEquals(1, permissionRequester.requestCount)
     }
+
+    @Test
+    fun `setting a signal on an undated task dates it today when the time is still ahead`() = runTest {
+        viewModel.setTitle("task")
+
+        viewModel.setReminderTime(18 * 60)
+        viewModel.save()
+
+        val saved = dao.tasks.values.single()
+        assertEquals(LocalDate.now(clock).toEpochDay(), saved.dueDate)
+        assertEquals(18 * 60, saved.reminderTime)
+    }
+
+    @Test
+    fun `setting a time on an undated task dates it tomorrow when the time has passed`() = runTest {
+        viewModel.setTitle("task")
+
+        viewModel.setDueTime(8 * 60)
+
+        assertEquals(LocalDate.now(clock).plusDays(1).toEpochDay(), viewModel.uiState.value.dueDate)
+    }
+
+    @Test
+    fun `setting a time keeps an already chosen date`() = runTest {
+        viewModel.setTitle("task")
+        viewModel.setDueToday()
+
+        viewModel.setReminderTime(8 * 60)
+
+        assertEquals(LocalDate.now(clock).toEpochDay(), viewModel.uiState.value.dueDate)
+    }
 }

@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,6 +28,8 @@ import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.background
+import androidx.glance.currentState
+import androidx.datastore.preferences.core.Preferences
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -45,6 +50,7 @@ import androidx.glance.color.ColorProvider
 import dev.maksym.todo.R
 import dev.maksym.todo.TodoApp
 import dev.maksym.todo.data.Task
+import dev.maksym.todo.data.TaskRepository
 import dev.maksym.todo.domain.TaskFilter
 import dev.maksym.todo.ui.MainActivity
 import dev.maksym.todo.ui.quickadd.QuickAddActivity
@@ -52,28 +58,62 @@ import dev.maksym.todo.ui.theme.DarkColors
 import dev.maksym.todo.ui.theme.DarkSemanticColors
 import dev.maksym.todo.ui.theme.LightColors
 import dev.maksym.todo.ui.theme.LightSemanticColors
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import java.time.LocalDate
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import java.time.Clock
+import java.time.Duration
+import java.time.LocalDateTime
 
 class TodoWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as TodoApp
-        val container = app.container
-        val today = LocalDate.now(container.clock).toEpochDay()
+        val repository = app.container.taskRepository
+        val clock = app.container.clock
 
-        val prefs = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
-        val filter = TaskFilter.entries[prefs[FILTER_PREF_KEY] ?: TaskFilter.TODAY.ordinal]
-
-        val tasks = container.taskRepository.observeTasks(filter).first()
-        val items = widgetItems(tasks, filter, today, limit = 20)
+        // Preloaded only so the first frame isn't an empty "Усе зроблено" flash. Everything after
+        // that comes from the flow below: a running Glance session never re-enters provideGlance,
+        // so update()/updateAll() alone would keep re-rendering this first snapshot forever.
+        val initialFilter = filterOf(getAppWidgetState(context, PreferencesGlanceStateDefinition, id))
+        val initial = widgetSnapshots(repository, clock, initialFilter).first()
 
         Log.d("TodoPerf", "provideGlance:dataReady")
 
         provideContent {
-            TodoWidgetContent(filter = filter, tasks = items, today = today)
+            val filter = filterOf(currentState<Preferences>())
+            val snapshot by remember(filter) { widgetSnapshots(repository, clock, filter) }
+                .collectAsState(initial = if (filter == initialFilter) initial else WidgetSnapshot(initial.today, emptyList()))
+            TodoWidgetContent(filter = filter, tasks = snapshot.tasks, today = snapshot.today)
         }
         Log.d("TodoPerf", "provideGlance:contentProvided")
+    }
+}
+
+private data class WidgetSnapshot(val today: Long, val tasks: List<Task>)
+
+private fun filterOf(prefs: Preferences): TaskFilter =
+    TaskFilter.entries[prefs[FILTER_PREF_KEY] ?: TaskFilter.TODAY.ordinal]
+
+// Room re-emits on every tasks-table write, so the widget follows the DB itself instead of
+// relying on each writer remembering to call WidgetUpdater.
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun widgetSnapshots(repository: TaskRepository, clock: Clock, filter: TaskFilter): Flow<WidgetSnapshot> =
+    epochDays(clock).flatMapLatest { today ->
+        repository.observeTasks(filter).map { WidgetSnapshot(today, widgetItems(it, filter, today, limit = 50)) }
+    }
+
+/** Re-emits just after each local midnight, for a session that happens to stay alive across it. */
+private fun epochDays(clock: Clock): Flow<Long> = flow {
+    while (true) {
+        val now = LocalDateTime.now(clock)
+        emit(now.toLocalDate().toEpochDay())
+        val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
+        delay(Duration.between(now, nextMidnight).toMillis() + 1_000)
     }
 }
 
@@ -165,7 +205,7 @@ private fun TodoWidgetContent(filter: TaskFilter, tasks: List<Task>, today: Long
             }
         }
         if (tasks.isEmpty()) {
-            Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
                 Text(
                     text = "Усе зроблено",
                     style = TextStyle(
@@ -176,7 +216,7 @@ private fun TodoWidgetContent(filter: TaskFilter, tasks: List<Task>, today: Long
                 )
             }
         } else {
-            LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+            LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
                 items(tasks, itemId = { it.id }) { task ->
                     TaskItem(task = task, overdue = task.dueDate != null && task.dueDate < today)
                 }

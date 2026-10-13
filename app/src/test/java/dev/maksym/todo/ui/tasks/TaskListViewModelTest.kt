@@ -46,7 +46,7 @@ class TaskListViewModelTest {
         repository.createTask(title = "today task", dueDate = today)
         repository.createTask(title = "no date task")
 
-        val viewModel = TaskListViewModel(repository, clock)
+        val viewModel = TaskListViewModel(repository, clock, initialFilter = TaskFilter.TODAY)
 
         assertEquals(setOf("today task"), viewModel.uiState.value.tasks.map { it.title }.toSet())
 

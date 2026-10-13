@@ -21,7 +21,7 @@ import java.time.Clock
 import java.time.LocalDate
 
 data class TaskListUiState(
-    val filter: TaskFilter = TaskFilter.TODAY,
+    val filter: TaskFilter = TaskFilter.ALL_ACTIVE,
     val tasks: List<Task> = emptyList(),
     val today: Long = 0,
     val notificationsAllowed: Boolean = true
@@ -35,7 +35,7 @@ class TaskListViewModel(
     private val repository: TaskRepository,
     private val clock: Clock,
     private val notificationsAllowed: () -> Boolean = { true },
-    initialFilter: TaskFilter = TaskFilter.TODAY
+    initialFilter: TaskFilter = TaskFilter.ALL_ACTIVE
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(initialFilter)

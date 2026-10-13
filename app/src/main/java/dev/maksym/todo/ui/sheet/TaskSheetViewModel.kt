@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalTime
 
 data class TaskSheetUiState(
     val originalTask: Task? = null,
@@ -93,10 +94,20 @@ class TaskSheetViewModel(
         _uiState.update { it.copy(dueDate = null, dueTime = null, reminderTime = null) }
     }
 
+    // A time needs a date. Picking one on an undated task takes the next day on which that time is
+    // still ahead, so the signal can actually fire.
+    private fun dateForTime(state: TaskSheetUiState, minutes: Int?): Long? {
+        if (state.dueDate != null || minutes == null) return state.dueDate
+        val now = LocalTime.now(clock)
+        val today = LocalDate.now(clock)
+        val day = if (minutes > now.hour * 60 + now.minute) today else today.plusDays(1)
+        return day.toEpochDay()
+    }
+
     // POST_NOTIFICATIONS is requested when a signal is first enabled, not at app start.
     fun setDueTime(minutes: Int?) {
         val wasSilent = _uiState.value.hasSignal.not()
-        _uiState.update { it.copy(dueTime = minutes) }
+        _uiState.update { it.copy(dueDate = dateForTime(it, minutes), dueTime = minutes) }
         if (minutes != null && wasSilent) {
             permissionRequester.requestPostNotifications()
         }
@@ -104,7 +115,7 @@ class TaskSheetViewModel(
 
     fun setReminderTime(minutes: Int?) {
         val wasSilent = _uiState.value.hasSignal.not()
-        _uiState.update { it.copy(reminderTime = minutes) }
+        _uiState.update { it.copy(dueDate = dateForTime(it, minutes), reminderTime = minutes) }
         if (minutes != null && wasSilent) {
             permissionRequester.requestPostNotifications()
         }

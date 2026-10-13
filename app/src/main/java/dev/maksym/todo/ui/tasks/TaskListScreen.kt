@@ -282,6 +282,9 @@ private fun FilterRow(selected: TaskFilter, count: Int, onSelect: (TaskFilter) -
             .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        FilterPill(selected == TaskFilter.ALL_ACTIVE, count, stringResource(R.string.filter_all_active)) {
+            onSelect(TaskFilter.ALL_ACTIVE)
+        }
         FilterPill(selected == TaskFilter.TODAY, count, stringResource(R.string.filter_today)) {
             onSelect(TaskFilter.TODAY)
         }
@@ -290,9 +293,6 @@ private fun FilterRow(selected: TaskFilter, count: Int, onSelect: (TaskFilter) -
         }
         FilterPill(selected == TaskFilter.NO_DATE, count, stringResource(R.string.filter_no_date)) {
             onSelect(TaskFilter.NO_DATE)
-        }
-        FilterPill(selected == TaskFilter.ALL_ACTIVE, count, stringResource(R.string.filter_all_active)) {
-            onSelect(TaskFilter.ALL_ACTIVE)
         }
     }
 }
