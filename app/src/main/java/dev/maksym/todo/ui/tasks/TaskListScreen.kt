@@ -86,7 +86,7 @@ import kotlinx.coroutines.launch
 private const val COMPLETE_ANIMATION_MS = 650L
 
 @Composable
-fun TaskListScreen(onOpenArchive: () -> Unit) {
+fun TaskListScreen(onOpenArchive: () -> Unit, openTaskId: Long? = null, onOpenTaskHandled: () -> Unit = {}) {
     val context = LocalContext.current
     val container = rememberAppContainer()
     val permissionRequester = remember { SystemPermissionRequester(context) }
@@ -137,6 +137,16 @@ fun TaskListScreen(onOpenArchive: () -> Unit) {
                 }
             }
         }
+    }
+
+    // Deep link from a widget row or a reminder notification: open that task's sheet.
+    LaunchedEffect(openTaskId) {
+        val id = openTaskId ?: return@LaunchedEffect
+        container.taskRepository.getTask(id)?.takeIf { !it.isDone }?.let { task ->
+            sheetViewModel.startEdit(task)
+            sheetVisible = true
+        }
+        onOpenTaskHandled()
     }
 
     val fabLift by animateDpAsState(

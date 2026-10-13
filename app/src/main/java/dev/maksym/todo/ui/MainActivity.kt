@@ -1,5 +1,7 @@
 package dev.maksym.todo.ui
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -19,9 +21,14 @@ import kotlinx.coroutines.launch
 private enum class Screen { LIST, ARCHIVE }
 
 class MainActivity : ComponentActivity() {
+
+    // Set from a widget row or notification tap; consumed (reset to null) by the task list.
+    private var openTaskId by mutableStateOf<Long?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) openTaskId = taskIdFrom(intent)
         val container = (application as TodoApp).container
         setContent {
             TodoTheme {
@@ -35,10 +42,35 @@ class MainActivity : ComponentActivity() {
                 }
 
                 when (screen) {
-                    Screen.LIST -> TaskListScreen(onOpenArchive = { screen = Screen.ARCHIVE })
+                    Screen.LIST -> TaskListScreen(
+                        onOpenArchive = { screen = Screen.ARCHIVE },
+                        openTaskId = openTaskId,
+                        onOpenTaskHandled = { openTaskId = null }
+                    )
                     Screen.ARCHIVE -> ArchiveScreen(onBack = { screen = Screen.LIST })
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        taskIdFrom(intent)?.let { openTaskId = it }
+    }
+
+    companion object {
+        const val EXTRA_TASK_ID = "task_id"
+
+        fun taskUri(taskId: Long): Uri = Uri.parse("todo://task/$taskId")
+
+        // Accepts both the todo://task/<id> data URI and the task_id extra.
+        private fun taskIdFrom(intent: Intent?): Long? {
+            val data = intent?.data
+            if (data != null && data.scheme == "todo" && data.host == "task") {
+                data.lastPathSegment?.toLongOrNull()?.let { return it }
+            }
+            return intent?.getLongExtra(EXTRA_TASK_ID, -1L)?.takeIf { it != -1L }
         }
     }
 }

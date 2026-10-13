@@ -1,6 +1,7 @@
 package dev.maksym.todo.widget
 
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -10,6 +11,7 @@ import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
+import androidx.glance.LocalContext
 import androidx.glance.ImageProvider
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -17,6 +19,7 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
@@ -27,6 +30,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -42,6 +46,7 @@ import dev.maksym.todo.R
 import dev.maksym.todo.TodoApp
 import dev.maksym.todo.data.Task
 import dev.maksym.todo.domain.TaskFilter
+import dev.maksym.todo.ui.MainActivity
 import dev.maksym.todo.ui.quickadd.QuickAddActivity
 import dev.maksym.todo.ui.theme.DarkColors
 import dev.maksym.todo.ui.theme.DarkSemanticColors
@@ -183,6 +188,7 @@ private fun TodoWidgetContent(filter: TaskFilter, tasks: List<Task>, today: Long
 
 @Composable
 private fun TaskItem(task: Task, overdue: Boolean) {
+    val context = LocalContext.current
     val priority = task.priority == 1
     Row(
         modifier = GlanceModifier
@@ -208,12 +214,27 @@ private fun TaskItem(task: Task, overdue: Boolean) {
                 modifier = GlanceModifier.size(22.dp)
             )
         }
-        Text(
-            text = task.title,
-            style = TextStyle(color = WidgetColors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium),
-            maxLines = 1,
-            modifier = GlanceModifier.defaultWeight()
-        )
+        Box(
+            modifier = GlanceModifier
+                .defaultWeight()
+                .fillMaxHeight()
+                .clickable(
+                    actionStartActivity(
+                        Intent(context, MainActivity::class.java).apply {
+                            data = MainActivity.taskUri(task.id)
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        }
+                    )
+                ),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = task.title,
+                style = TextStyle(color = WidgetColors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                maxLines = 1
+            )
+        }
         if (priority) {
             Image(
                 provider = ImageProvider(R.drawable.ic_widget_flag),
