@@ -24,11 +24,13 @@ data class TaskSheetUiState(
     val notes: String = "",
     val dueDate: Long? = null,
     val dueTime: Int? = null,
+    val reminderTime: Int? = null,
     val priority: Int = 0,
     val expanded: Boolean = false,
     val titleError: Boolean = false
 ) {
     val isEditing: Boolean get() = originalTask != null
+    val hasSignal: Boolean get() = (reminderTime ?: dueTime) != null
 }
 
 sealed interface TaskSheetEvent {
@@ -59,6 +61,7 @@ class TaskSheetViewModel(
             notes = task.notes.orEmpty(),
             dueDate = task.dueDate,
             dueTime = task.dueTime,
+            reminderTime = task.reminderTime,
             priority = task.priority,
             expanded = true
         )
@@ -84,23 +87,35 @@ class TaskSheetViewModel(
         _uiState.update { it.copy(dueDate = LocalDate.now(clock).plusDays(1).toEpochDay()) }
     }
 
-    // Invariant: dueTime != null requires dueDate != null (also enforced in TaskRepository),
-    // so clearing the date must clear the time atomically or save() would throw.
+    // Invariant: dueTime/reminderTime != null requires dueDate != null (also enforced in TaskRepository),
+    // so clearing the date must clear the times atomically or save() would throw.
     fun clearDueDate() {
-        _uiState.update { it.copy(dueDate = null, dueTime = null) }
+        _uiState.update { it.copy(dueDate = null, dueTime = null, reminderTime = null) }
     }
 
-    // POST_NOTIFICATIONS is requested when a time is set for the first time, not at app start.
+    // POST_NOTIFICATIONS is requested when a signal is first enabled, not at app start.
     fun setDueTime(minutes: Int?) {
-        val wasUnset = _uiState.value.dueTime == null
+        val wasSilent = _uiState.value.hasSignal.not()
         _uiState.update { it.copy(dueTime = minutes) }
-        if (minutes != null && wasUnset) {
+        if (minutes != null && wasSilent) {
+            permissionRequester.requestPostNotifications()
+        }
+    }
+
+    fun setReminderTime(minutes: Int?) {
+        val wasSilent = _uiState.value.hasSignal.not()
+        _uiState.update { it.copy(reminderTime = minutes) }
+        if (minutes != null && wasSilent) {
             permissionRequester.requestPostNotifications()
         }
     }
 
     fun expand() {
         _uiState.update { it.copy(expanded = true) }
+    }
+
+    fun toggleExpanded() {
+        _uiState.update { it.copy(expanded = !it.expanded) }
     }
 
     fun save() {
@@ -118,7 +133,8 @@ class TaskSheetViewModel(
                     notes = state.notes.ifBlank { null },
                     dueDate = state.dueDate,
                     dueTime = state.dueTime,
-                    priority = state.priority
+                    priority = state.priority,
+                    reminderTime = state.reminderTime
                 )
             } else {
                 repository.updateTask(
@@ -127,6 +143,7 @@ class TaskSheetViewModel(
                         notes = state.notes.ifBlank { null },
                         dueDate = state.dueDate,
                         dueTime = state.dueTime,
+                        reminderTime = state.reminderTime,
                         priority = state.priority
                     )
                 )

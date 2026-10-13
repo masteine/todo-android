@@ -6,40 +6,56 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,7 +63,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.maksym.todo.R
@@ -55,10 +76,15 @@ import dev.maksym.todo.di.rememberAppContainer
 import dev.maksym.todo.domain.TaskFilter
 import dev.maksym.todo.domain.defaultsFor
 import dev.maksym.todo.reminders.SystemPermissionRequester
+import dev.maksym.todo.ui.components.EmptyKind
+import dev.maksym.todo.ui.components.EmptyState
 import dev.maksym.todo.ui.sheet.TaskSheet
 import dev.maksym.todo.ui.sheet.TaskSheetViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val COMPLETE_ANIMATION_MS = 650L
+
 @Composable
 fun TaskListScreen(onOpenArchive: () -> Unit) {
     val context = LocalContext.current
@@ -79,6 +105,22 @@ fun TaskListScreen(onOpenArchive: () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
     val completedTemplate = stringResource(R.string.snackbar_completed)
     val undoLabel = stringResource(R.string.snackbar_undo)
+    val scope = rememberCoroutineScope()
+
+    // Rows play the check-and-strike animation before the repository call removes them.
+    var completing by remember { mutableStateOf(emptySet<Long>()) }
+    val submitted = remember { mutableSetOf<Long>() }
+    val completingNow by rememberUpdatedState(completing)
+
+    LaunchedEffect(uiState.tasks) {
+        val present = uiState.tasks.mapTo(HashSet()) { it.id }
+        completing = completing.filterTo(HashSet()) { it in present }
+        submitted.retainAll(present)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { (completingNow - submitted).forEach(viewModel::completeTask) }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -97,48 +139,84 @@ fun TaskListScreen(onOpenArchive: () -> Unit) {
         }
     }
 
+    val fabLift by animateDpAsState(
+        if (snackbarHostState.currentSnackbarData != null) 72.dp else 0.dp,
+        label = "fabLift"
+    )
+
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data -> CompletedSnackbar(data) }
+        },
         floatingActionButton = {
             FloatingActionButton(
-                modifier = Modifier.testTag("fab_add"),
                 onClick = {
                     val defaults = defaultsFor(uiState.filter, uiState.today)
                     sheetViewModel.startCreate(defaults.dueDate, defaults.priority)
                     sheetVisible = true
-                }
+                },
+                shape = MaterialTheme.shapes.large,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .padding(bottom = fabLift)
+                    .size(64.dp)
+                    .testTag("fab_add")
             ) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.cd_add_task))
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.cd_add_task),
+                    modifier = Modifier.size(30.dp)
+                )
             }
         }
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    IconButton(onClick = onOpenArchive) {
-                        Icon(Icons.Filled.Archive, contentDescription = stringResource(R.string.cd_archive))
-                    }
-                }
+            val openCount = uiState.tasks.count { it.id !in completing }
+            TodoHeader(
+                subtitle = "${formatHeaderDate(uiState.today)} · ${formatTaskCount(openCount)}",
+                onOpenArchive = onOpenArchive
             )
-            FilterRow(selected = uiState.filter, onSelect = viewModel::setFilter)
+            FilterRow(selected = uiState.filter, count = openCount, onSelect = viewModel::setFilter)
             ExactAlarmBanner()
             if (uiState.tasks.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.empty_today))
+                Box(Modifier.fillMaxSize().padding(bottom = 120.dp), contentAlignment = Alignment.Center) {
+                    EmptyState(
+                        kind = EmptyKind.TASKS,
+                        title = stringResource(
+                            if (uiState.filter == TaskFilter.TODAY) R.string.empty_today else R.string.empty_other
+                        ),
+                        subtitle = stringResource(R.string.empty_hint)
+                    )
                 }
             } else {
-                LazyColumn(modifier = Modifier.fillMaxSize().testTag("task_list")) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().testTag("task_list"),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     items(uiState.tasks, key = { it.id }) { task ->
                         TaskRow(
                             task = task,
                             today = uiState.today,
                             notificationsAllowed = uiState.notificationsAllowed,
-                            onToggleDone = { viewModel.completeTask(task.id) },
+                            completing = task.id in completing,
+                            onToggleDone = {
+                                if (task.id !in completing) {
+                                    completing = completing + task.id
+                                    scope.launch {
+                                        delay(COMPLETE_ANIMATION_MS)
+                                        submitted += task.id
+                                        viewModel.completeTask(task.id)
+                                    }
+                                }
+                            },
                             onClick = {
                                 sheetViewModel.startEdit(task)
                                 sheetVisible = true
-                            }
+                            },
+                            modifier = Modifier.animateItem()
                         )
                     }
                 }
@@ -149,40 +227,144 @@ fun TaskListScreen(onOpenArchive: () -> Unit) {
     if (sheetVisible) {
         TaskSheet(
             viewModel = sheetViewModel,
+            today = uiState.today,
             onDismiss = { sheetVisible = false }
         )
     }
 }
 
 @Composable
-private fun FilterRow(selected: TaskFilter, onSelect: (TaskFilter) -> Unit) {
+private fun TodoHeader(subtitle: String, onOpenArchive: () -> Unit) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f).semantics { heading() }
+            )
+            IconButton(onClick = onOpenArchive, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.Outlined.Archive,
+                    contentDescription = stringResource(R.string.cd_archive),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
+        )
+    }
+}
+
+@Composable
+private fun FilterRow(selected: TaskFilter, count: Int, onSelect: (TaskFilter) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(8.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        FilterChip(
-            selected = selected == TaskFilter.TODAY,
-            onClick = { onSelect(TaskFilter.TODAY) },
-            label = { Text(stringResource(R.string.filter_today)) }
-        )
-        FilterChip(
-            selected = selected == TaskFilter.WEEK_PRIORITY,
-            onClick = { onSelect(TaskFilter.WEEK_PRIORITY) },
-            label = { Text(stringResource(R.string.filter_week_priority)) }
-        )
-        FilterChip(
-            selected = selected == TaskFilter.NO_DATE,
-            onClick = { onSelect(TaskFilter.NO_DATE) },
-            label = { Text(stringResource(R.string.filter_no_date)) }
-        )
-        FilterChip(
-            selected = selected == TaskFilter.ALL_ACTIVE,
-            onClick = { onSelect(TaskFilter.ALL_ACTIVE) },
-            label = { Text(stringResource(R.string.filter_all_active)) }
-        )
+        FilterPill(selected == TaskFilter.TODAY, count, stringResource(R.string.filter_today)) {
+            onSelect(TaskFilter.TODAY)
+        }
+        FilterPill(selected == TaskFilter.WEEK_PRIORITY, count, stringResource(R.string.filter_week_priority)) {
+            onSelect(TaskFilter.WEEK_PRIORITY)
+        }
+        FilterPill(selected == TaskFilter.NO_DATE, count, stringResource(R.string.filter_no_date)) {
+            onSelect(TaskFilter.NO_DATE)
+        }
+        FilterPill(selected == TaskFilter.ALL_ACTIVE, count, stringResource(R.string.filter_all_active)) {
+            onSelect(TaskFilter.ALL_ACTIVE)
+        }
+    }
+}
+
+@Composable
+private fun FilterPill(selected: Boolean, count: Int, label: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.height(40.dp),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = scheme.surfaceContainerHigh,
+            labelColor = scheme.onSurfaceVariant,
+            selectedContainerColor = scheme.primary,
+            selectedLabelColor = scheme.onPrimary
+        ),
+        border = null,
+        label = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                )
+                if (selected) {
+                    Surface(
+                        shape = CircleShape,
+                        color = scheme.onPrimary,
+                        contentColor = scheme.primary,
+                        modifier = Modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                            Text(
+                                text = count.toString(),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    lineHeight = 14.sp,
+                                    lineHeightStyle = LineHeightStyle(
+                                        alignment = LineHeightStyle.Alignment.Center,
+                                        trim = LineHeightStyle.Trim.Both
+                                    )
+                                ),
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun CompletedSnackbar(data: SnackbarData) {
+    val scheme = MaterialTheme.colorScheme
+    Snackbar(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = MaterialTheme.shapes.small,
+        containerColor = scheme.inverseSurface,
+        contentColor = scheme.inverseOnSurface,
+        actionContentColor = scheme.inversePrimary,
+        action = {
+            data.visuals.actionLabel?.let { label ->
+                TextButton(onClick = { data.performAction() }, modifier = Modifier.heightIn(min = 44.dp)) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(shape = RoundedCornerShape(11.dp), color = scheme.inversePrimary, contentColor = scheme.inverseSurface) {
+                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.padding(4.dp).size(14.dp))
+            }
+            Text(
+                text = data.visuals.message,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -195,13 +377,22 @@ private fun ExactAlarmBanner() {
     val alarmManager = remember { context.getSystemService(Context.ALARM_SERVICE) as AlarmManager }
     if (alarmManager.canScheduleExactAlarms()) return
 
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(stringResource(R.string.banner_exact_alarm), modifier = Modifier.weight(1f))
+            Text(
+                stringResource(R.string.banner_exact_alarm),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.weight(1f)
+            )
             TextButton(onClick = {
                 context.startActivity(
                     android.content.Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)

@@ -126,4 +126,41 @@ class TaskSheetViewModelTest {
         viewModel.setDueTime(10 * 60)
         assertEquals(1, permissionRequester.requestCount)
     }
+
+    @Test
+    fun `save persists a reminder time separate from the due time`() = runTest {
+        viewModel.setTitle("task")
+        viewModel.setDueToday()
+        viewModel.setDueTime(18 * 60)
+        viewModel.setReminderTime(17 * 60 + 30)
+
+        viewModel.save()
+
+        val saved = dao.tasks.values.single()
+        assertEquals(18 * 60, saved.dueTime)
+        assertEquals(17 * 60 + 30, saved.reminderTime)
+    }
+
+    @Test
+    fun `clearing the due date also clears the reminder time`() = runTest {
+        val id = repository.createTask(title = "task", dueDate = 100L, reminderTime = 480)
+        viewModel.startEdit(dao.tasks.getValue(id))
+
+        viewModel.clearDueDate()
+        viewModel.save()
+
+        assertNull(dao.tasks.getValue(id).reminderTime)
+    }
+
+    @Test
+    fun `permission is requested once when the first signal is set, whichever time sets it`() = runTest {
+        viewModel.setTitle("task")
+        viewModel.setDueToday()
+
+        viewModel.setReminderTime(9 * 60)
+        assertEquals(1, permissionRequester.requestCount)
+
+        viewModel.setDueTime(10 * 60)
+        assertEquals(1, permissionRequester.requestCount)
+    }
 }

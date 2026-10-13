@@ -64,4 +64,15 @@ class ReminderReceiverTest {
 
         assertTrue(notificationCount() == 0)
     }
+
+    @Test
+    fun `an alarm for the reminderTime shows a notification, one for the dueTime does not`() = runTest {
+        val id = repository.createTask(title = "task", dueDate = 100L, dueTime = 540, reminderTime = 480)
+
+        ReminderReceiver.handle(repository, context, id, 100L, 540)
+        assertEquals(0, notificationCount())
+
+        ReminderReceiver.handle(repository, context, id, 100L, 480)
+        assertEquals(1, notificationCount())
+    }
 }

@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import dev.maksym.todo.data.Task
 import dev.maksym.todo.data.TaskRepository
 import dev.maksym.todo.widget.MidnightRefreshReceiver
@@ -36,11 +37,11 @@ class AlarmReminderScheduler(
     override fun schedule(task: Task) {
         cancel(task.id)
         val dueDate = task.dueDate ?: return
-        val dueTime = task.dueTime ?: return
+        val signalTime = task.signalTime ?: return
         if (task.isDone) return
-        val instant = reminderInstant(dueDate, dueTime, clock.zone)
+        val instant = reminderInstant(dueDate, signalTime, clock.zone)
         if (!instant.isAfter(clock.instant())) return
-        val pendingIntent = reminderPendingIntent(task.id, dueDate, dueTime)
+        val pendingIntent = reminderPendingIntent(task.id, dueDate, signalTime)
         scheduleAt(pendingIntent, instant.toEpochMilli())
     }
 
@@ -61,10 +62,10 @@ class AlarmReminderScheduler(
         val now = clock.instant()
         for (task in repositoryProvider().getActiveTasksWithReminders()) {
             val dueDate = task.dueDate ?: continue
-            val dueTime = task.dueTime ?: continue
-            val instant = reminderInstant(dueDate, dueTime, clock.zone)
+            val signalTime = task.signalTime ?: continue
+            val instant = reminderInstant(dueDate, signalTime, clock.zone)
             if (instant.isAfter(now)) {
-                scheduleAt(reminderPendingIntent(task.id, dueDate, dueTime), instant.toEpochMilli())
+                scheduleAt(reminderPendingIntent(task.id, dueDate, signalTime), instant.toEpochMilli())
             } else {
                 cancel(task.id)
             }
@@ -79,7 +80,8 @@ class AlarmReminderScheduler(
 
     private fun scheduleAt(pendingIntent: PendingIntent, triggerAtMillis: Long) {
         try {
-            if (alarmManager.canScheduleExactAlarms()) {
+            // Before API 31 exact alarms need no special permission.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()) {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
             } else {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)

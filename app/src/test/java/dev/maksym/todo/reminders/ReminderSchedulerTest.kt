@@ -106,4 +106,35 @@ class ReminderSchedulerTest {
         assertNotNull(nextAlarm)
         assertEquals(AlarmManager.RTC_WAKEUP, nextAlarm!!.type)
     }
+
+    @Test
+    fun `reminderTime overrides dueTime for when the alarm fires`() = runTest {
+        val today = LocalDate.now(clock).toEpochDay()
+        val id = repository.createTask(title = "task", dueDate = today, dueTime = 22 * 60, reminderTime = 20 * 60)
+
+        scheduler.schedule(dao.tasks.getValue(id))
+
+        val expected = reminderInstant(today, 20 * 60, clock.zone).toEpochMilli()
+        assertEquals(expected, shadowAlarmManager.nextScheduledAlarm!!.triggerAtTime)
+    }
+
+    @Test
+    fun `reminderTime alone schedules an alarm without a dueTime`() = runTest {
+        val today = LocalDate.now(clock).toEpochDay()
+        val id = repository.createTask(title = "task", dueDate = today, reminderTime = 20 * 60)
+
+        scheduler.schedule(dao.tasks.getValue(id))
+
+        val expected = reminderInstant(today, 20 * 60, clock.zone).toEpochMilli()
+        assertEquals(expected, shadowAlarmManager.nextScheduledAlarm!!.triggerAtTime)
+    }
+
+    @Test
+    fun `syncAll schedules tasks that only have a reminderTime`() = runTest {
+        repository.createTask(title = "task", dueDate = LocalDate.now(clock).toEpochDay(), reminderTime = 20 * 60)
+
+        scheduler.syncAll()
+
+        assertNotNull(shadowAlarmManager.nextScheduledAlarm)
+    }
 }

@@ -25,7 +25,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         AppDatabase::class.java,
         "todo.db"
-    ).build()
+    ).addMigrations(AppDatabase.MIGRATION_1_2).build()
 
     val widgetUpdater: WidgetUpdater = GlanceWidgetUpdater(context.applicationContext)
 

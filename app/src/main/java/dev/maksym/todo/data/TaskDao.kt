@@ -35,7 +35,8 @@ interface TaskDao {
         ORDER BY
             CASE WHEN dueDate IS NOT NULL AND dueDate < :today THEN 0 ELSE 1 END,
             priority DESC,
-            dueDate ASC NULLS LAST,
+            dueDate IS NULL,
+            dueDate ASC,
             dueTime ASC,
             createdAt DESC
         """
@@ -45,6 +46,6 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE isDone = 1 ORDER BY completedAt DESC")
     fun observeArchive(): Flow<List<Task>>
 
-    @Query("SELECT * FROM tasks WHERE isDone = 0 AND dueDate IS NOT NULL AND dueTime IS NOT NULL")
+    @Query("SELECT * FROM tasks WHERE isDone = 0 AND dueDate IS NOT NULL AND (dueTime IS NOT NULL OR reminderTime IS NOT NULL)")
     suspend fun getActiveWithReminders(): List<Task>
 }

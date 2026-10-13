@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +32,7 @@ import dev.maksym.todo.R
 import dev.maksym.todo.TodoApp
 import dev.maksym.todo.domain.TaskFilter
 import dev.maksym.todo.domain.defaultsFor
+import dev.maksym.todo.ui.components.TodoTextField
 import dev.maksym.todo.ui.theme.TodoTheme
 import dev.maksym.todo.voice.SpeechToTextContract
 import dev.maksym.todo.voice.truncateForTitle
@@ -106,23 +107,22 @@ class QuickAddActivity : ComponentActivity() {
                 }
 
                 if (mode != MODE_VOICE || voiceUnavailable) {
-                    Surface(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                        OutlinedTextField(
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        TodoTextField(
                             value = title,
                             onValueChange = { title = it },
-                            label = {
-                                Text(
-                                    if (voiceUnavailable) voiceUnavailableMessage else stringResource(R.string.task_hint)
-                                )
-                            },
-                            singleLine = true,
+                            label = if (voiceUnavailable) voiceUnavailableMessage else stringResource(R.string.task_hint),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = {
                                 keyboardController?.hide()
                                 save(title)
                             }),
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .padding(12.dp)
                                 .focusRequester(focusRequester)
                                 .testTag("quickadd_title_field")
                         )

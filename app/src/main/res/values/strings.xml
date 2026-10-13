@@ -14,7 +14,7 @@
     <string name="notes_hint">Нотатки</string>
     <string name="chip_today">Сьогодні</string>
     <string name="chip_tomorrow">Завтра</string>
-    <string name="chip_priority">!</string>
+    <string name="chip_priority">Пріоритет</string>
     <string name="action_more_details">Детальніше</string>
     <string name="action_clear_date">Прибрати дату</string>
     <string name="action_delete">Видалити</string>
@@ -27,6 +27,8 @@
     <string name="action_settings">Налаштування</string>
     <string name="chip_time">Час</string>
     <string name="action_clear_time">Прибрати час</string>
+    <string name="chip_signal">Сигнал</string>
+    <string name="action_clear_signal">Прибрати сигнал</string>
     <string name="action_cancel">Скасувати</string>
     <string name="action_ok">ОК</string>
     <string name="cd_voice_input">Голосовий ввід</string>
@@ -35,4 +37,16 @@
     <string name="shortcut_new_task_long">Нове завдання</string>
     <string name="shortcut_voice_short">Голосом</string>
     <string name="shortcut_voice_long">Нове завдання голосом</string>
+    <string name="empty_other">Тут поки порожньо</string>
+    <string name="empty_hint">Вільний час — ваш. Нова справа — кнопкою «+».</string>
+    <string name="empty_archive_hint">Тут з\'являтимуться виконані справи.</string>
+    <string name="cd_complete_task">Позначити виконаним: %1$s</string>
+    <string name="meta_overdue">Прострочено · %1$s</string>
+    <string name="sheet_new">Нова справа</string>
+    <string name="sheet_edit">Редагувати справу</string>
+    <string name="task_error">Введіть назву справи</string>
+    <string name="task_placeholder">Що треба зробити?</string>
+    <string name="action_less">Менше</string>
+    <string name="archive_done_at">Виконано о %1$s</string>
+    <string name="widget_remaining">Лишилось: %1$d</string>
 </resources>
