@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "todo-android"
 include(":app")
+include(":baselineprofile")
