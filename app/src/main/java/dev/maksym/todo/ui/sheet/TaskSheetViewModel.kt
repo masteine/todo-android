@@ -26,6 +26,7 @@ data class TaskSheetUiState(
     val dueDate: Long? = null,
     val dueTime: Int? = null,
     val reminderTime: Int? = null,
+    val reminderDate: Long? = null,
     val priority: Int = 0,
     val expanded: Boolean = false,
     val titleError: Boolean = false
@@ -63,6 +64,7 @@ class TaskSheetViewModel(
             dueDate = task.dueDate,
             dueTime = task.dueTime,
             reminderTime = task.reminderTime,
+            reminderDate = task.reminderDate,
             priority = task.priority,
             expanded = true
         )
@@ -88,10 +90,14 @@ class TaskSheetViewModel(
         _uiState.update { it.copy(dueDate = LocalDate.now(clock).plusDays(1).toEpochDay()) }
     }
 
+    fun setDueDate(epochDay: Long) {
+        _uiState.update { it.copy(dueDate = epochDay) }
+    }
+
     // Invariant: dueTime/reminderTime != null requires dueDate != null (also enforced in TaskRepository),
     // so clearing the date must clear the times atomically or save() would throw.
     fun clearDueDate() {
-        _uiState.update { it.copy(dueDate = null, dueTime = null, reminderTime = null) }
+        _uiState.update { it.copy(dueDate = null, dueTime = null, reminderTime = null, reminderDate = null) }
     }
 
     // A time needs a date. Picking one on an undated task takes the next day on which that time is
@@ -113,9 +119,18 @@ class TaskSheetViewModel(
         }
     }
 
-    fun setReminderTime(minutes: Int?) {
+    // [date] is the day the signal sounds; null means "on the due date". An undated task takes the
+    // signal's day as its due date.
+    fun setReminderTime(minutes: Int?, date: Long? = null) {
         val wasSilent = _uiState.value.hasSignal.not()
-        _uiState.update { it.copy(dueDate = dateForTime(it, minutes), reminderTime = minutes) }
+        _uiState.update {
+            if (minutes == null) {
+                it.copy(reminderTime = null, reminderDate = null)
+            } else {
+                val dueDate = it.dueDate ?: date ?: dateForTime(it, minutes)
+                it.copy(dueDate = dueDate, reminderTime = minutes, reminderDate = date)
+            }
+        }
         if (minutes != null && wasSilent) {
             permissionRequester.requestPostNotifications()
         }
@@ -145,7 +160,8 @@ class TaskSheetViewModel(
                     dueDate = state.dueDate,
                     dueTime = state.dueTime,
                     priority = state.priority,
-                    reminderTime = state.reminderTime
+                    reminderTime = state.reminderTime,
+                    reminderDate = state.reminderDate
                 )
             } else {
                 repository.updateTask(
@@ -155,6 +171,7 @@ class TaskSheetViewModel(
                         dueDate = state.dueDate,
                         dueTime = state.dueTime,
                         reminderTime = state.reminderTime,
+                        reminderDate = state.reminderDate,
                         priority = state.priority
                     )
                 )

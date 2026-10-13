@@ -35,8 +35,8 @@ class ReminderReceiver : BroadcastReceiver() {
         const val EXTRA_DUE_TIME = "due_time"
 
         // Guards against orphaned alarms: only notify if the task is still active and its
-        // (dueDate, signalTime) still match what the alarm was scheduled for. EXTRA_DUE_TIME carries
-        // the signal time (reminderTime, falling back to dueTime).
+        // (signalDate, signalTime) still match what the alarm was scheduled for. EXTRA_DUE_DATE and
+        // EXTRA_DUE_TIME carry the signal day and time (reminderDate/reminderTime, falling back to dueDate/dueTime).
         suspend fun handle(
             repository: TaskRepository,
             context: Context,
@@ -46,7 +46,7 @@ class ReminderReceiver : BroadcastReceiver() {
         ) {
             val task = repository.getTask(taskId) ?: return
             if (task.isDone) return
-            if (task.dueDate != expectedDueDate || task.signalTime != expectedDueTime) return
+            if (task.signalDate != expectedDueDate || task.signalTime != expectedDueTime) return
             NotificationHelper.showReminder(context, task)
         }
     }

@@ -14,6 +14,8 @@
     <string name="notes_hint">Нотатки</string>
     <string name="chip_today">Сьогодні</string>
     <string name="chip_tomorrow">Завтра</string>
+    <string name="chip_date">Дата</string>
+    <string name="date_picker_title">Оберіть дату</string>
     <string name="chip_priority">Пріоритет</string>
     <string name="action_more_details">Детальніше</string>
     <string name="action_clear_date">Прибрати дату</string>

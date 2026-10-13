@@ -194,4 +194,58 @@ class TaskSheetViewModelTest {
 
         assertEquals(LocalDate.now(clock).toEpochDay(), viewModel.uiState.value.dueDate)
     }
+
+    @Test
+    fun `setDueDate picks any date`() = runTest {
+        viewModel.setTitle("task")
+        val date = LocalDate.now(clock).plusDays(10).toEpochDay()
+
+        viewModel.setDueDate(date)
+        viewModel.save()
+
+        assertEquals(date, dao.tasks.values.single().dueDate)
+    }
+
+    @Test
+    fun `a signal keeps its own date apart from the due date`() = runTest {
+        val today = LocalDate.now(clock).toEpochDay()
+        viewModel.setTitle("task")
+        viewModel.setDueDate(today + 5)
+
+        viewModel.setReminderTime(19 * 60, today + 4)
+        viewModel.save()
+
+        val saved = dao.tasks.values.single()
+        assertEquals(today + 5, saved.dueDate)
+        assertEquals(today + 4, saved.reminderDate)
+        assertEquals(19 * 60, saved.reminderTime)
+    }
+
+    @Test
+    fun `a dated signal on an undated task gives the task that date`() = runTest {
+        val today = LocalDate.now(clock).toEpochDay()
+        viewModel.setTitle("task")
+
+        viewModel.setReminderTime(19 * 60, today + 2)
+        viewModel.save()
+
+        val saved = dao.tasks.values.single()
+        assertEquals(today + 2, saved.dueDate)
+        assertEquals(today + 2, saved.reminderDate)
+    }
+
+    @Test
+    fun `clearing the signal or the due date clears the reminder date`() = runTest {
+        val today = LocalDate.now(clock).toEpochDay()
+        viewModel.setTitle("task")
+        viewModel.setDueDate(today + 5)
+        viewModel.setReminderTime(19 * 60, today + 4)
+
+        viewModel.setReminderTime(null)
+        assertNull(viewModel.uiState.value.reminderDate)
+
+        viewModel.setReminderTime(19 * 60, today + 4)
+        viewModel.clearDueDate()
+        assertNull(viewModel.uiState.value.reminderDate)
+    }
 }

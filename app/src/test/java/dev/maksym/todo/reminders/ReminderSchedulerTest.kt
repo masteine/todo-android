@@ -137,4 +137,21 @@ class ReminderSchedulerTest {
 
         assertNotNull(shadowAlarmManager.nextScheduledAlarm)
     }
+
+    @Test
+    fun `reminderDate moves the alarm to a day before the due date`() = runTest {
+        val today = LocalDate.now(clock).toEpochDay()
+        val id = repository.createTask(
+            title = "task",
+            dueDate = today + 3,
+            dueTime = 10 * 60,
+            reminderTime = 20 * 60,
+            reminderDate = today + 2
+        )
+
+        scheduler.schedule(dao.tasks.getValue(id))
+
+        val expected = reminderInstant(today + 2, 20 * 60, clock.zone).toEpochMilli()
+        assertEquals(expected, shadowAlarmManager.nextScheduledAlarm!!.triggerAtTime)
+    }
 }

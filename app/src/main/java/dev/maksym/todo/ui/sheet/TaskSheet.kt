@@ -1,6 +1,7 @@
 package dev.maksym.todo.ui.sheet
 
 import android.content.ActivityNotFoundException
+import android.content.res.Configuration
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
@@ -26,24 +27,30 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,6 +63,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -66,11 +74,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.maksym.todo.R
 import dev.maksym.todo.ui.components.TodoTextField
+import dev.maksym.todo.ui.tasks.formatDue
 import dev.maksym.todo.ui.tasks.formatTime
 import dev.maksym.todo.ui.theme.semantic
 import dev.maksym.todo.voice.SpeechToTextContract
 import dev.maksym.todo.voice.truncateForTitle
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -180,6 +190,11 @@ fun TaskSheet(
                     icon = if (tomorrowSelected) Icons.Filled.Check else null,
                     onClick = viewModel::setDueTomorrow
                 )
+                DateChipAndDialog(
+                    dueDate = uiState.dueDate,
+                    today = today,
+                    onDateSelected = viewModel::setDueDate
+                )
                 SheetChip(
                     label = stringResource(R.string.chip_priority),
                     selected = uiState.priority == 1,
@@ -230,14 +245,12 @@ fun TaskSheet(
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TimeChipAndDialog(
+                            SignalChipAndDialog(
                                 time = uiState.reminderTime,
-                                emptyLabel = stringResource(R.string.chip_signal),
-                                clearLabel = stringResource(R.string.action_clear_signal),
-                                icon = Icons.Outlined.Notifications,
-                                chipTag = "sheet_signal_chip",
-                                confirmTag = "sheet_signal_confirm",
-                                onTimeSelected = viewModel::setReminderTime
+                                date = uiState.reminderDate,
+                                dueDate = uiState.dueDate,
+                                today = today,
+                                onSignalSelected = { date, minutes -> viewModel.setReminderTime(minutes, date) }
                             )
                         }
                     }
@@ -410,6 +423,198 @@ private fun TimeChipAndDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+// Material3's DatePicker works in UTC milliseconds at midnight; epoch days map onto them exactly.
+private const val MILLIS_PER_DAY = 24 * 60 * 60 * 1000L
+private val UK_LOCALE: Locale = Locale.forLanguageTag("uk")
+
+@Composable
+private fun DateChipAndDialog(
+    dueDate: Long?,
+    today: Long,
+    onDateSelected: (Long) -> Unit
+) {
+    var showDialog by remember { mutableStateOf(false) }
+    val custom = dueDate != null && dueDate != today && dueDate != today + 1
+
+    SheetChip(
+        label = if (custom) formatDue(dueDate, null, today).orEmpty() else stringResource(R.string.chip_date),
+        selected = custom,
+        icon = Icons.Outlined.CalendarMonth,
+        onClick = { showDialog = true },
+        modifier = Modifier.testTag("sheet_date_chip")
+    )
+
+    if (showDialog) {
+        DatePickerModal(
+            initialDate = dueDate ?: today,
+            minDate = null,
+            confirmTag = "sheet_date_confirm",
+            onDismiss = { showDialog = false },
+            onConfirm = {
+                onDateSelected(it)
+                showDialog = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DatePickerModal(
+    initialDate: Long,
+    minDate: Long?,
+    confirmTag: String,
+    onDismiss: () -> Unit,
+    onConfirm: (Long) -> Unit
+) {
+    // The app is Ukrainian-only, so the calendar follows it rather than the system locale. Month and
+    // weekday names are formatted with LocalConfiguration's locale, hence the override below.
+    val configuration = LocalConfiguration.current
+    val ukConfiguration = remember(configuration) {
+        Configuration(configuration).apply { setLocale(UK_LOCALE) }
+    }
+    val state = remember {
+        DatePickerState(
+            locale = UK_LOCALE,
+            initialSelectedDateMillis = initialDate * MILLIS_PER_DAY,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    minDate == null || utcTimeMillis / MILLIS_PER_DAY >= minDate
+            }
+        )
+    }
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = { state.selectedDateMillis?.let { onConfirm(it / MILLIS_PER_DAY) } },
+                enabled = state.selectedDateMillis != null,
+                modifier = Modifier.testTag(confirmTag)
+            ) {
+                Text(stringResource(R.string.action_ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    ) {
+        CompositionLocalProvider(LocalConfiguration provides ukConfiguration) {
+            DatePicker(
+                state = state,
+                title = {
+                    Text(
+                        stringResource(R.string.date_picker_title),
+                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)
+                    )
+                },
+                // The text-entry mode's labels come from the system locale; keep the calendar only.
+                showModeToggle = false
+            )
+        }
+    }
+}
+
+// The signal picks its own day (today, tomorrow or any later date) plus a time. A signal without
+// its own day sounds on the due date.
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun SignalChipAndDialog(
+    time: Int?,
+    date: Long?,
+    dueDate: Long?,
+    today: Long,
+    onSignalSelected: (date: Long?, minutes: Int?) -> Unit
+) {
+    var showDialog by remember { mutableStateOf(false) }
+
+    SheetChip(
+        label = time?.let { formatDue(date ?: dueDate ?: today, it, today) } ?: stringResource(R.string.chip_signal),
+        selected = time != null,
+        icon = Icons.Outlined.Notifications,
+        onClick = { showDialog = true },
+        modifier = Modifier.testTag("sheet_signal_chip")
+    )
+
+    if (time != null) {
+        TextButton(onClick = { onSignalSelected(null, null) }) {
+            Text(stringResource(R.string.action_clear_signal))
+        }
+    }
+
+    if (showDialog) {
+        val initialMinutes = time ?: (9 * 60)
+        val timeState = rememberTimePickerState(
+            initialHour = initialMinutes / 60,
+            initialMinute = initialMinutes % 60,
+            is24Hour = true
+        )
+        var day by remember { mutableStateOf((date ?: dueDate ?: today).coerceAtLeast(today)) }
+        var showDatePicker by remember { mutableStateOf(false) }
+
+        Dialog(onDismissRequest = { showDialog = false }) {
+            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val custom = day != today && day != today + 1
+                        SheetChip(
+                            label = stringResource(R.string.chip_today),
+                            selected = day == today,
+                            onClick = { day = today },
+                            modifier = Modifier.testTag("signal_day_today")
+                        )
+                        SheetChip(
+                            label = stringResource(R.string.chip_tomorrow),
+                            selected = day == today + 1,
+                            onClick = { day = today + 1 },
+                            modifier = Modifier.testTag("signal_day_tomorrow")
+                        )
+                        SheetChip(
+                            label = if (custom) formatDue(day, null, today).orEmpty() else stringResource(R.string.chip_date),
+                            selected = custom,
+                            icon = Icons.Outlined.CalendarMonth,
+                            onClick = { showDatePicker = true },
+                            modifier = Modifier.testTag("signal_day_pick")
+                        )
+                    }
+                    TimePicker(state = timeState)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = { showDialog = false }) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                        TextButton(
+                            onClick = {
+                                onSignalSelected(day, timeState.hour * 60 + timeState.minute)
+                                showDialog = false
+                            },
+                            modifier = Modifier.testTag("sheet_signal_confirm")
+                        ) {
+                            Text(stringResource(R.string.action_ok))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showDatePicker) {
+            DatePickerModal(
+                initialDate = day,
+                minDate = today,
+                confirmTag = "signal_date_confirm",
+                onDismiss = { showDatePicker = false },
+                onConfirm = {
+                    day = it
+                    showDatePicker = false
+                }
+            )
         }
     }
 }

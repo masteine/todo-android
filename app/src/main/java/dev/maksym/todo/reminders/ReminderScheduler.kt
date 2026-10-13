@@ -36,12 +36,12 @@ class AlarmReminderScheduler(
 
     override fun schedule(task: Task) {
         cancel(task.id)
-        val dueDate = task.dueDate ?: return
+        val signalDate = task.signalDate ?: return
         val signalTime = task.signalTime ?: return
         if (task.isDone) return
-        val instant = reminderInstant(dueDate, signalTime, clock.zone)
+        val instant = reminderInstant(signalDate, signalTime, clock.zone)
         if (!instant.isAfter(clock.instant())) return
-        val pendingIntent = reminderPendingIntent(task.id, dueDate, signalTime)
+        val pendingIntent = reminderPendingIntent(task.id, signalDate, signalTime)
         scheduleAt(pendingIntent, instant.toEpochMilli())
     }
 
@@ -61,11 +61,11 @@ class AlarmReminderScheduler(
     override suspend fun syncAll() {
         val now = clock.instant()
         for (task in repositoryProvider().getActiveTasksWithReminders()) {
-            val dueDate = task.dueDate ?: continue
+            val signalDate = task.signalDate ?: continue
             val signalTime = task.signalTime ?: continue
-            val instant = reminderInstant(dueDate, signalTime, clock.zone)
+            val instant = reminderInstant(signalDate, signalTime, clock.zone)
             if (instant.isAfter(now)) {
-                scheduleAt(reminderPendingIntent(task.id, dueDate, signalTime), instant.toEpochMilli())
+                scheduleAt(reminderPendingIntent(task.id, signalDate, signalTime), instant.toEpochMilli())
             } else {
                 cancel(task.id)
             }

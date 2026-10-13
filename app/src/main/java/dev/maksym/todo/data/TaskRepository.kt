@@ -30,18 +30,21 @@ class TaskRepository(
         dueDate: Long? = null,
         dueTime: Int? = null,
         priority: Int = 0,
-        reminderTime: Int? = null
+        reminderTime: Int? = null,
+        reminderDate: Long? = null
     ): Long {
         val cleanTitle = title.trim()
         require(cleanTitle.isNotEmpty()) { "Title must not be blank" }
         require(dueTime == null || dueDate != null) { "dueTime requires dueDate" }
         require(reminderTime == null || dueDate != null) { "reminderTime requires dueDate" }
+        require(reminderDate == null || reminderTime != null) { "reminderDate requires reminderTime" }
         val task = Task(
             title = cleanTitle,
             notes = notes,
             dueDate = dueDate,
             dueTime = dueTime,
             reminderTime = reminderTime,
+            reminderDate = reminderDate,
             priority = priority,
             createdAt = clock.instant().toEpochMilli()
         )
@@ -55,6 +58,7 @@ class TaskRepository(
         require(task.title.isNotBlank()) { "Title must not be blank" }
         require(task.dueTime == null || task.dueDate != null) { "dueTime requires dueDate" }
         require(task.reminderTime == null || task.dueDate != null) { "reminderTime requires dueDate" }
+        require(task.reminderDate == null || task.reminderTime != null) { "reminderDate requires reminderTime" }
         dao.update(task)
         if (task.isDone) scheduler.cancel(task.id) else scheduler.schedule(task)
         widgetUpdater.requestUpdate()
