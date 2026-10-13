@@ -78,6 +78,46 @@ class TaskSheetViewModelTest {
     }
 
     @Test
+    fun `dismissing the edit sheet keeps a toggled priority`() = runTest {
+        val id = repository.createTask(title = "task", priority = 1)
+        viewModel.startEdit(dao.tasks.getValue(id))
+
+        viewModel.togglePriority()
+        viewModel.dismiss()
+
+        assertEquals(0, dao.tasks.getValue(id).priority)
+
+        viewModel.startEdit(dao.tasks.getValue(id))
+        viewModel.togglePriority()
+        viewModel.dismiss()
+
+        assertEquals(1, dao.tasks.getValue(id).priority)
+    }
+
+    @Test
+    fun `dismissing the edit sheet with a blank title leaves the task unchanged`() = runTest {
+        val id = repository.createTask(title = "task")
+        viewModel.startEdit(dao.tasks.getValue(id))
+
+        viewModel.setTitle("  ")
+        viewModel.togglePriority()
+        viewModel.dismiss()
+
+        assertEquals("task", dao.tasks.getValue(id).title)
+        assertEquals(0, dao.tasks.getValue(id).priority)
+    }
+
+    @Test
+    fun `dismissing the create sheet does not create a task`() = runTest {
+        viewModel.startCreate(dueDate = null, priority = 1)
+        viewModel.setTitle("task")
+
+        viewModel.dismiss()
+
+        assertTrue(dao.tasks.isEmpty())
+    }
+
+    @Test
     fun `clearing the due date also clears the due time`() = runTest {
         val id = repository.createTask(title = "task", dueDate = 100L, dueTime = 540)
         val task = dao.tasks.getValue(id)

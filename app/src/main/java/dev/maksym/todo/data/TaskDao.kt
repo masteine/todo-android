@@ -28,7 +28,7 @@ interface TaskDao {
         SELECT * FROM tasks
         WHERE isDone = 0 AND (
             (:filterCode = 0 AND dueDate IS NOT NULL AND dueDate <= :today) OR
-            (:filterCode = 1 AND priority = 1 AND (dueDate IS NULL OR dueDate <= :weekEnd)) OR
+            (:filterCode = 1 AND priority = 1) OR
             (:filterCode = 2 AND dueDate IS NULL) OR
             (:filterCode = 3)
         )
@@ -41,7 +41,7 @@ interface TaskDao {
             createdAt DESC
         """
     )
-    fun observeByFilter(filterCode: Int, today: Long, weekEnd: Long): Flow<List<Task>>
+    fun observeByFilter(filterCode: Int, today: Long): Flow<List<Task>>
 
     @Query("SELECT * FROM tasks WHERE isDone = 1 ORDER BY completedAt DESC")
     fun observeArchive(): Flow<List<Task>>

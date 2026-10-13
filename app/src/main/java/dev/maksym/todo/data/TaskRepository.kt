@@ -15,7 +15,7 @@ class TaskRepository(
 ) {
     fun observeTasks(filter: TaskFilter): Flow<List<Task>> {
         val today = LocalDate.now(clock).toEpochDay()
-        return dao.observeByFilter(filter.ordinal, today, today + 6)
+        return dao.observeByFilter(filter.ordinal, today)
     }
 
     fun observeArchive(): Flow<List<Task>> = dao.observeArchive()

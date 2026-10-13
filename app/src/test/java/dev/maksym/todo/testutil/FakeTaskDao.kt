@@ -31,7 +31,7 @@ class FakeTaskDao : TaskDao {
 
     override suspend fun getById(id: Long): Task? = tasks[id]
 
-    override fun observeByFilter(filterCode: Int, today: Long, weekEnd: Long): Flow<List<Task>> {
+    override fun observeByFilter(filterCode: Int, today: Long): Flow<List<Task>> {
         val filter = TaskFilter.entries[filterCode]
         return flow.map { list ->
             list.filter { !it.isDone && filter.matches(it.dueDate, it.priority, today) }

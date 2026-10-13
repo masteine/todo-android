@@ -26,12 +26,12 @@ class TaskFilterTest {
     }
 
     @Test
-    fun `WEEK_PRIORITY requires priority 1 and due within today plus six, or no date`() {
+    fun `WEEK_PRIORITY requires priority 1 regardless of date`() {
         assertEquals(true, TaskFilter.WEEK_PRIORITY.matches(null, priority = 1, today = today))
         assertEquals(true, TaskFilter.WEEK_PRIORITY.matches(yesterday, priority = 1, today = today))
         assertEquals(true, TaskFilter.WEEK_PRIORITY.matches(today, priority = 1, today = today))
         assertEquals(true, TaskFilter.WEEK_PRIORITY.matches(plusSix, priority = 1, today = today))
-        assertEquals(false, TaskFilter.WEEK_PRIORITY.matches(plusSeven, priority = 1, today = today))
+        assertEquals(true, TaskFilter.WEEK_PRIORITY.matches(plusSeven, priority = 1, today = today))
         assertEquals(false, TaskFilter.WEEK_PRIORITY.matches(today, priority = 0, today = today))
     }
 

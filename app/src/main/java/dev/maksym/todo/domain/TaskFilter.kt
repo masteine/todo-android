@@ -11,7 +11,8 @@ enum class TaskFilter {
 
     fun matches(dueDate: Long?, priority: Int, today: Long): Boolean = when (this) {
         TODAY -> dueDate != null && dueDate <= today
-        WEEK_PRIORITY -> priority == 1 && (dueDate == null || dueDate <= today + 6)
+        // The priority flag is what marks a task as "for the week", whatever its date.
+        WEEK_PRIORITY -> priority == 1
         NO_DATE -> dueDate == null
         ALL_ACTIVE -> true
     }

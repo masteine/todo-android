@@ -152,33 +152,48 @@ class TaskSheetViewModel(
             return
         }
         viewModelScope.launch {
-            val original = state.originalTask
-            if (original == null) {
-                repository.createTask(
-                    title = trimmedTitle,
-                    notes = state.notes.ifBlank { null },
-                    dueDate = state.dueDate,
-                    dueTime = state.dueTime,
-                    priority = state.priority,
-                    reminderTime = state.reminderTime,
-                    reminderDate = state.reminderDate
-                )
-            } else {
-                repository.updateTask(
-                    original.copy(
-                        title = trimmedTitle,
-                        notes = state.notes.ifBlank { null },
-                        dueDate = state.dueDate,
-                        dueTime = state.dueTime,
-                        reminderTime = state.reminderTime,
-                        reminderDate = state.reminderDate,
-                        priority = state.priority
-                    )
-                )
-            }
+            persist(state, trimmedTitle)
             _events.send(TaskSheetEvent.Saved)
         }
     }
+
+    // Closing the edit sheet (back, swipe, tap outside) keeps the edits instead of dropping them.
+    // No Saved event: the sheet is already gone, and a buffered event would close the next one.
+    // A new task is not created this way, so a stray swipe can't add one.
+    fun dismiss() {
+        val state = _uiState.value
+        val original = state.originalTask ?: return
+        val trimmedTitle = state.title.trim()
+        if (trimmedTitle.isEmpty() || state.toTask(original, trimmedTitle) == original) return
+        viewModelScope.launch { persist(state, trimmedTitle) }
+    }
+
+    private suspend fun persist(state: TaskSheetUiState, trimmedTitle: String) {
+        val original = state.originalTask
+        if (original == null) {
+            repository.createTask(
+                title = trimmedTitle,
+                notes = state.notes.ifBlank { null },
+                dueDate = state.dueDate,
+                dueTime = state.dueTime,
+                priority = state.priority,
+                reminderTime = state.reminderTime,
+                reminderDate = state.reminderDate
+            )
+        } else {
+            repository.updateTask(state.toTask(original, trimmedTitle))
+        }
+    }
+
+    private fun TaskSheetUiState.toTask(original: Task, trimmedTitle: String) = original.copy(
+        title = trimmedTitle,
+        notes = notes.ifBlank { null },
+        dueDate = dueDate,
+        dueTime = dueTime,
+        reminderTime = reminderTime,
+        reminderDate = reminderDate,
+        priority = priority
+    )
 
     fun delete() {
         val id = _uiState.value.originalTask?.id ?: return

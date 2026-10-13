@@ -49,7 +49,7 @@ class TaskDaoTest {
         dao.insert(task("future", dueDate = today + 1))
         dao.insert(task("undated"))
 
-        val result = dao.observeByFilter(TaskFilter.TODAY.ordinal, today, today + 6).first()
+        val result = dao.observeByFilter(TaskFilter.TODAY.ordinal, today).first()
 
         assertEquals(setOf("overdue", "today"), result.map { it.title }.toSet())
     }
@@ -58,23 +58,23 @@ class TaskDaoTest {
     fun `task due today with a reminder time is included in TODAY`() = runBlocking {
         dao.insert(task("with time", dueDate = today, dueTime = 9 * 60))
 
-        val result = dao.observeByFilter(TaskFilter.TODAY.ordinal, today, today + 6).first()
+        val result = dao.observeByFilter(TaskFilter.TODAY.ordinal, today).first()
 
         assertEquals(listOf("with time"), result.map { it.title })
     }
 
     @Test
-    fun `WEEK_PRIORITY includes priority tasks within six days or without a date, excludes plus seven`() = runBlocking {
+    fun `WEEK_PRIORITY includes every priority task regardless of date`() = runBlocking {
         dao.insert(task("priority today", dueDate = today, priority = 1))
         dao.insert(task("priority plus six", dueDate = today + 6, priority = 1))
         dao.insert(task("priority plus seven", dueDate = today + 7, priority = 1))
         dao.insert(task("priority no date", priority = 1))
         dao.insert(task("normal priority", dueDate = today))
 
-        val result = dao.observeByFilter(TaskFilter.WEEK_PRIORITY.ordinal, today, today + 6).first()
+        val result = dao.observeByFilter(TaskFilter.WEEK_PRIORITY.ordinal, today).first()
 
         assertEquals(
-            setOf("priority today", "priority plus six", "priority no date"),
+            setOf("priority today", "priority plus six", "priority plus seven", "priority no date"),
             result.map { it.title }.toSet()
         )
     }
@@ -84,7 +84,7 @@ class TaskDaoTest {
         dao.insert(task("undated"))
         dao.insert(task("dated", dueDate = today))
 
-        val result = dao.observeByFilter(TaskFilter.NO_DATE.ordinal, today, today + 6).first()
+        val result = dao.observeByFilter(TaskFilter.NO_DATE.ordinal, today).first()
 
         assertEquals(listOf("undated"), result.map { it.title })
     }
@@ -95,7 +95,7 @@ class TaskDaoTest {
         dao.insert(task("b", dueDate = today + 30))
         dao.insert(task("c"))
 
-        val result = dao.observeByFilter(TaskFilter.ALL_ACTIVE.ordinal, today, today + 6).first()
+        val result = dao.observeByFilter(TaskFilter.ALL_ACTIVE.ordinal, today).first()
 
         assertEquals(3, result.size)
     }
@@ -105,7 +105,7 @@ class TaskDaoTest {
         val id = dao.insert(task("done", dueDate = today))
         dao.update(dao.getById(id)!!.copy(isDone = true, completedAt = 100L))
 
-        val result = dao.observeByFilter(TaskFilter.ALL_ACTIVE.ordinal, today, today + 6).first()
+        val result = dao.observeByFilter(TaskFilter.ALL_ACTIVE.ordinal, today).first()
 
         assertTrue(result.isEmpty())
     }
@@ -128,7 +128,7 @@ class TaskDaoTest {
         dao.insert(task("overdue", dueDate = today - 5, priority = 0, createdAt = 2))
         dao.insert(task("high priority today", dueDate = today, priority = 1, createdAt = 3))
 
-        val result = dao.observeByFilter(TaskFilter.ALL_ACTIVE.ordinal, today, today + 6).first()
+        val result = dao.observeByFilter(TaskFilter.ALL_ACTIVE.ordinal, today).first()
 
         assertEquals(
             listOf("overdue", "high priority today", "low priority today"),
