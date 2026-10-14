@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -84,6 +86,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val COMPLETE_ANIMATION_MS = 650L
+
+// Same order as the pills in FilterRow; a horizontal swipe steps through it.
+private val FILTER_ORDER = listOf(TaskFilter.ALL_ACTIVE, TaskFilter.TODAY, TaskFilter.WEEK_PRIORITY, TaskFilter.NO_DATE)
 
 @Composable
 fun TaskListScreen(onOpenArchive: () -> Unit, openTaskId: Long? = null, onOpenTaskHandled: () -> Unit = {}) {
@@ -182,7 +187,30 @@ fun TaskListScreen(onOpenArchive: () -> Unit, openTaskId: Long? = null, onOpenTa
             }
         }
     ) { padding ->
-        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+        val currentFilter by rememberUpdatedState(uiState.filter)
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    val threshold = 64.dp.toPx()
+                    var total = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { total = 0f },
+                        onDragEnd = {
+                            if (kotlin.math.abs(total) > threshold) {
+                                val step = if (total < 0) 1 else -1
+                                FILTER_ORDER.getOrNull(FILTER_ORDER.indexOf(currentFilter) + step)
+                                    ?.let(viewModel::setFilter)
+                            }
+                        },
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            total += amount
+                        }
+                    )
+                }
+        ) {
             val openCount = uiState.tasks.count { it.id !in completing }
             TodoHeader(
                 subtitle = "${formatHeaderDate(uiState.today)} · ${formatTaskCount(openCount)}",
@@ -275,10 +303,15 @@ private fun TodoHeader(subtitle: String, onOpenArchive: () -> Unit) {
 
 @Composable
 private fun FilterRow(selected: TaskFilter, count: Int, onSelect: (TaskFilter) -> Unit) {
+    val scroll = rememberScrollState()
+    // Keep the selected pill on screen when a swipe picks one past the edge.
+    LaunchedEffect(selected) {
+        scroll.animateScrollTo(scroll.maxValue * FILTER_ORDER.indexOf(selected) / (FILTER_ORDER.size - 1))
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .horizontalScroll(scroll)
             .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {

@@ -1,0 +1,15 @@
+{
+    "keep": {
+        "days": true,
+        "amount": 14
+    },
+    "auditLog": "/Users/maksymmaksymovych/projects/todo-android/logs/.d7c4334182e3d6ccad6ebf5b93b5fcb8839ad17e-audit.json",
+    "files": [
+        {
+            "date": 1791963443050,
+            "name": "/Users/maksymmaksymovych/projects/todo-android/logs/error-2026-10-14.log",
+            "hash": "5bb9cd44a1a86d06e2c921ad12042e69b06dbc737c152c91ad03056b5b36367c"
+        }
+    ],
+    "hashType": "sha256"
+}

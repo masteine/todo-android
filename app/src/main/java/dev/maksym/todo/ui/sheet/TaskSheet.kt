@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EventBusy
@@ -138,11 +140,21 @@ fun TaskSheet(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = stringResource(if (uiState.isEditing) R.string.sheet_edit else R.string.sheet_new),
-                style = MaterialTheme.typography.titleLarge,
-                color = scheme.onSurface
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(if (uiState.isEditing) R.string.sheet_edit else R.string.sheet_new),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                SignalButtonAndDialog(
+                    time = uiState.reminderTime,
+                    date = uiState.reminderDate,
+                    dueDate = uiState.dueDate,
+                    today = today,
+                    onSignalSelected = { date, minutes -> viewModel.setReminderTime(minutes, date) }
+                )
+            }
 
             TodoTextField(
                 value = uiState.title,
@@ -235,27 +247,16 @@ fun TaskSheet(
                         minHeight = 96.dp
                     )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TimeChipAndDialog(
-                                time = uiState.dueTime,
-                                emptyLabel = stringResource(R.string.chip_time),
-                                clearLabel = stringResource(R.string.action_clear_time),
-                                icon = Icons.Outlined.Schedule,
-                                chipTag = "sheet_time_chip",
-                                confirmTag = "sheet_time_confirm",
-                                onTimeSelected = viewModel::setDueTime
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SignalChipAndDialog(
-                                time = uiState.reminderTime,
-                                date = uiState.reminderDate,
-                                dueDate = uiState.dueDate,
-                                today = today,
-                                onSignalSelected = { date, minutes -> viewModel.setReminderTime(minutes, date) }
-                            )
-                        }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TimeChipAndDialog(
+                            time = uiState.dueTime,
+                            emptyLabel = stringResource(R.string.chip_time),
+                            clearLabel = stringResource(R.string.action_clear_time),
+                            icon = Icons.Outlined.Schedule,
+                            chipTag = "sheet_time_chip",
+                            confirmTag = "sheet_time_confirm",
+                            onTimeSelected = viewModel::setDueTime
+                        )
                     }
 
                     Row(
@@ -524,10 +525,10 @@ private fun DatePickerModal(
 }
 
 // The signal picks its own day (today, tomorrow or any later date) plus a time. A signal without
-// its own day sounds on the due date.
+// its own day sounds on the due date. The bell lights up in primary while a signal is set.
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun SignalChipAndDialog(
+private fun SignalButtonAndDialog(
     time: Int?,
     date: Long?,
     dueDate: Long?,
@@ -536,18 +537,13 @@ private fun SignalChipAndDialog(
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
-    SheetChip(
-        label = time?.let { formatDue(date ?: dueDate ?: today, it, today) } ?: stringResource(R.string.chip_signal),
-        selected = time != null,
-        icon = Icons.Outlined.Notifications,
-        onClick = { showDialog = true },
-        modifier = Modifier.testTag("sheet_signal_chip")
-    )
-
-    if (time != null) {
-        TextButton(onClick = { onSignalSelected(null, null) }) {
-            Text(stringResource(R.string.action_clear_signal))
-        }
+    IconButton(onClick = { showDialog = true }, modifier = Modifier.testTag("sheet_signal_button")) {
+        Icon(
+            if (time != null) Icons.Filled.Notifications else Icons.Outlined.Notifications,
+            contentDescription = time?.let { formatDue(date ?: dueDate ?: today, it, today) }
+                ?: stringResource(R.string.chip_signal),
+            tint = if (time != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+        )
     }
 
     if (showDialog) {
@@ -586,10 +582,16 @@ private fun SignalChipAndDialog(
                         )
                     }
                     TimePicker(state = timeState)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        if (time != null) {
+                            TextButton(onClick = {
+                                onSignalSelected(null, null)
+                                showDialog = false
+                            }) {
+                                Text(stringResource(R.string.action_clear_signal))
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
                         TextButton(onClick = { showDialog = false }) {
                             Text(stringResource(R.string.action_cancel))
                         }

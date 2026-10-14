@@ -4,9 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,15 +85,19 @@ class TodoWidget : GlanceAppWidget() {
 
         provideContent {
             val filter = filterOf(currentState<Preferences>())
-            val snapshot by remember(filter) { widgetSnapshots(repository, clock, filter) }
-                .collectAsState(initial = if (filter == initialFilter) initial else WidgetSnapshot(initial.today, emptyList()))
-            TodoWidgetContent(filter = filter, tasks = snapshot.tasks, today = snapshot.today)
+            // produceState keeps the previous snapshot until the new filter's rows arrive, so a switch
+            // is one render, not an empty "Усе зроблено" frame first: that list -> empty -> list swap
+            // makes an API < 31 launcher re-bind the whole RemoteViewsService adapter.
+            val snapshot by produceState(initial, filter) {
+                widgetSnapshots(repository, clock, filter).collect { value = it }
+            }
+            TodoWidgetContent(filter = snapshot.filter, tasks = snapshot.tasks, today = snapshot.today)
         }
         Log.d("TodoPerf", "provideGlance:contentProvided")
     }
 }
 
-private data class WidgetSnapshot(val today: Long, val tasks: List<Task>)
+private data class WidgetSnapshot(val filter: TaskFilter, val today: Long, val tasks: List<Task>)
 
 private fun filterOf(prefs: Preferences): TaskFilter =
     TaskFilter.entries[prefs[FILTER_PREF_KEY] ?: TaskFilter.TODAY.ordinal]
@@ -104,7 +107,7 @@ private fun filterOf(prefs: Preferences): TaskFilter =
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun widgetSnapshots(repository: TaskRepository, clock: Clock, filter: TaskFilter): Flow<WidgetSnapshot> =
     epochDays(clock).flatMapLatest { today ->
-        repository.observeTasks(filter).map { WidgetSnapshot(today, widgetItems(it, filter, today, limit = 50)) }
+        repository.observeTasks(filter).map { WidgetSnapshot(filter, today, widgetItems(it, filter, today, limit = 50)) }
     }
 
 /** Re-emits just after each local midnight, for a session that happens to stay alive across it. */
@@ -158,7 +161,9 @@ private fun TodoWidgetContent(filter: TaskFilter, tasks: List<Task>, today: Long
                     maxLines = 1
                 )
                 Text(
-                    text = "Лишилось: ${tasks.size}",
+                    // The dots show there are several filters and which one is on, so the title reads as tappable.
+                    text = "Лишилось: ${tasks.size}   " +
+                        TaskFilter.entries.joinToString(" ") { if (it == filter) "●" else "○" },
                     style = TextStyle(
                         color = WidgetColors.onSurfaceVariant,
                         fontSize = 12.sp,

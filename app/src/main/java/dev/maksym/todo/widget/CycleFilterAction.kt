@@ -6,7 +6,6 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
-import dev.maksym.todo.TodoApp
 import dev.maksym.todo.domain.TaskFilter
 
 class CycleFilterAction : ActionCallback {
@@ -18,7 +17,5 @@ class CycleFilterAction : ActionCallback {
             prefs.toMutablePreferences().apply { this[FILTER_PREF_KEY] = next.ordinal }
         }
         TodoWidget().update(context, glanceId)
-        val app = context.applicationContext as TodoApp
-        app.container.reminderScheduler.syncAll()
     }
 }
