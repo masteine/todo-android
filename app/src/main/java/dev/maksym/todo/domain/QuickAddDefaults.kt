@@ -7,6 +7,7 @@ data class QuickAddDefaults(
 
 fun defaultsFor(filter: TaskFilter, today: Long): QuickAddDefaults = when (filter) {
     TaskFilter.TODAY -> QuickAddDefaults(dueDate = today)
+    TaskFilter.TOMORROW -> QuickAddDefaults(dueDate = today + 1)
     TaskFilter.WEEK_PRIORITY -> QuickAddDefaults(priority = 1)
     TaskFilter.NO_DATE, TaskFilter.ALL_ACTIVE -> QuickAddDefaults()
 }

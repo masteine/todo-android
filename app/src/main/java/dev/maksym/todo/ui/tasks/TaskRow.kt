@@ -23,8 +23,11 @@ import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,7 +64,10 @@ fun TaskRow(
     completing: Boolean,
     onToggleDone: () -> Unit,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMove: ((Int) -> Unit)? = null,
+    canMoveUp: Boolean = false,
+    canMoveDown: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
     val semantic = MaterialTheme.semantic
@@ -84,19 +90,21 @@ fun TaskRow(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(rowColor)
-            .clickable(onClick = onClick)
+            .then(if (onMove == null) Modifier.clickable(onClick = onClick) else Modifier)
             .heightIn(min = 60.dp)
-            .padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = if (onMove == null) 4.dp else 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        CompleteRing(
-            priority = task.priority == 1,
-            completing = completing,
-            description = stringResource(R.string.cd_complete_task, task.title),
-            onClick = onToggleDone,
-            modifier = Modifier.testTag("task_checkbox_${task.id}")
-        )
+        if (onMove == null) {
+            CompleteRing(
+                priority = task.priority == 1,
+                completing = completing,
+                description = stringResource(R.string.cd_complete_task, task.title),
+                onClick = onToggleDone,
+                modifier = Modifier.testTag("task_checkbox_${task.id}")
+            )
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -140,6 +148,14 @@ fun TaskRow(
                 }
             }
             TaskMeta(task = task, today = today, overdue = overdue)
+        }
+        if (onMove != null) {
+            IconButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
+                Icon(Icons.Outlined.ArrowUpward, contentDescription = stringResource(R.string.cd_move_up, task.title))
+            }
+            IconButton(onClick = { onMove(1) }, enabled = canMoveDown) {
+                Icon(Icons.Outlined.ArrowDownward, contentDescription = stringResource(R.string.cd_move_down, task.title))
+            }
         }
     }
 }

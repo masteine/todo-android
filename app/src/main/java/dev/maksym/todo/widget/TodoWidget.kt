@@ -57,15 +57,10 @@ import dev.maksym.todo.ui.theme.DarkColors
 import dev.maksym.todo.ui.theme.DarkSemanticColors
 import dev.maksym.todo.ui.theme.LightColors
 import dev.maksym.todo.ui.theme.LightSemanticColors
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
-import java.time.Duration
 import java.time.LocalDateTime
 
 class TodoWidget : GlanceAppWidget() {
@@ -99,26 +94,13 @@ class TodoWidget : GlanceAppWidget() {
 
 private data class WidgetSnapshot(val filter: TaskFilter, val today: Long, val tasks: List<Task>)
 
-private fun filterOf(prefs: Preferences): TaskFilter =
-    TaskFilter.entries[prefs[FILTER_PREF_KEY] ?: TaskFilter.TODAY.ordinal]
-
-// Room re-emits on every tasks-table write, so the widget follows the DB itself instead of
-// relying on each writer remembering to call WidgetUpdater.
-@OptIn(ExperimentalCoroutinesApi::class)
 private fun widgetSnapshots(repository: TaskRepository, clock: Clock, filter: TaskFilter): Flow<WidgetSnapshot> =
-    epochDays(clock).flatMapLatest { today ->
-        repository.observeTasks(filter).map { WidgetSnapshot(filter, today, widgetItems(it, filter, today, limit = 50)) }
-    }
-
-/** Re-emits just after each local midnight, for a session that happens to stay alive across it. */
-private fun epochDays(clock: Clock): Flow<Long> = flow {
-    while (true) {
+    repository.observeTasks(filter).map { tasks ->
         val now = LocalDateTime.now(clock)
-        emit(now.toLocalDate().toEpochDay())
-        val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
-        delay(Duration.between(now, nextMidnight).toMillis() + 1_000)
+        val today = now.toLocalDate().toEpochDay()
+        val minute = now.hour * 60 + now.minute
+        WidgetSnapshot(filter, today, widgetItems(tasks, filter, today, minute, limit = 50))
     }
-}
 
 private val quickAddFilterKey = ActionParameters.Key<Int>(QuickAddActivity.EXTRA_FILTER)
 private val quickAddModeKey = ActionParameters.Key<String>(QuickAddActivity.EXTRA_MODE)
@@ -163,7 +145,7 @@ private fun TodoWidgetContent(filter: TaskFilter, tasks: List<Task>, today: Long
                 Text(
                     // The dots show there are several filters and which one is on, so the title reads as tappable.
                     text = "Лишилось: ${tasks.size}   " +
-                        TaskFilter.entries.joinToString(" ") { if (it == filter) "●" else "○" },
+                        widgetFilterOrder.joinToString(" ") { if (it == filter) "●" else "○" },
                     style = TextStyle(
                         color = WidgetColors.onSurfaceVariant,
                         fontSize = 12.sp,
@@ -303,7 +285,8 @@ private fun TaskItem(task: Task, overdue: Boolean) {
 
 private fun filterLabel(filter: TaskFilter): String = when (filter) {
     TaskFilter.TODAY -> "Сьогодні"
+    TaskFilter.TOMORROW -> "Завтра"
     TaskFilter.WEEK_PRIORITY -> "Тиждень"
     TaskFilter.NO_DATE -> "Без дати"
-    TaskFilter.ALL_ACTIVE -> "Усі"
+    TaskFilter.ALL_ACTIVE -> "Всі"
 }

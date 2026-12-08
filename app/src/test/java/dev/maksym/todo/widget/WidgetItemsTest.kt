@@ -35,34 +35,32 @@ class WidgetItemsTest {
             task(3, "done today", dueDate = today, isDone = true)
         )
 
-        val result = widgetItems(tasks, TaskFilter.TODAY, today)
+        val result = widgetItems(tasks, TaskFilter.TODAY, today, minute = 0)
 
         assertEquals(listOf("today"), result.map { it.title })
     }
 
     @Test
-    fun `sorts overdue first, then priority desc, then dueDate asc, then dueTime asc, then createdAt desc`() {
+    fun `keeps tab order for current entries and excludes passed deadlines`() {
         val tasks = listOf(
-            task(1, "low today", dueDate = today, priority = 0, createdAt = 1),
-            task(2, "overdue", dueDate = today - 5, priority = 0, createdAt = 2),
-            task(3, "high today", dueDate = today, priority = 1, createdAt = 3),
-            task(4, "high today with time", dueDate = today, priority = 1, dueTime = 480, createdAt = 4),
-            task(5, "high today newer", dueDate = today, priority = 1, createdAt = 5)
+            task(1, "undated"),
+            task(2, "yesterday", dueDate = today - 1),
+            task(3, "passed minute", dueDate = today, dueTime = 480),
+            task(4, "future priority", dueDate = today + 2, priority = 1),
+            task(5, "current minute", dueDate = today, dueTime = 481),
+            task(6, "today", dueDate = today)
         )
 
-        val result = widgetItems(tasks, TaskFilter.ALL_ACTIVE, today)
+        val result = widgetItems(tasks, TaskFilter.ALL_ACTIVE, today, minute = 481)
 
-        assertEquals(
-            listOf("overdue", "high today newer", "high today", "high today with time", "low today"),
-            result.map { it.title }
-        )
+        assertEquals(listOf("undated", "future priority", "current minute", "today"), result.map { it.title })
     }
 
     @Test
     fun `limits the number of returned items`() {
         val tasks = (1..30L).map { task(it, "task $it", dueDate = today) }
 
-        val result = widgetItems(tasks, TaskFilter.TODAY, today, limit = 20)
+        val result = widgetItems(tasks, TaskFilter.TODAY, today, minute = 0, limit = 20)
 
         assertEquals(20, result.size)
     }

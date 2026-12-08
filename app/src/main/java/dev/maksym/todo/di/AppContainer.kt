@@ -2,6 +2,7 @@ package dev.maksym.todo.di
 
 import android.content.Context
 import androidx.room.Room
+import dev.maksym.todo.calendar.CalendarSyncRunner
 import dev.maksym.todo.data.AppDatabase
 import dev.maksym.todo.data.TaskRepository
 import dev.maksym.todo.reminders.AlarmReminderScheduler
@@ -25,7 +26,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         AppDatabase::class.java,
         "todo.db"
-    ).addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3).build()
+    ).addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4).build()
 
     val widgetUpdater: WidgetUpdater = GlanceWidgetUpdater(context.applicationContext)
 
@@ -35,11 +36,16 @@ class AppContainer(context: Context) {
         clock = clock
     )
 
+    val calendarSync = CalendarSyncRunner(
+        context.applicationContext, database.taskDao(), appScope, reminderScheduler, widgetUpdater
+    )
+
     val taskRepository: TaskRepository = TaskRepository(
         dao = database.taskDao(),
         scheduler = reminderScheduler,
         widgetUpdater = widgetUpdater,
-        clock = clock
+        clock = clock,
+        syncCalendar = calendarSync::sync
     )
 }
 

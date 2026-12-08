@@ -7,6 +7,10 @@ import dev.maksym.todo.testutil.FakeReminderScheduler
 import dev.maksym.todo.testutil.FakeTaskDao
 import dev.maksym.todo.testutil.FakeWidgetUpdater
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -22,6 +26,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TaskListViewModelTest {
 
     private lateinit var dao: FakeTaskDao
@@ -35,6 +40,15 @@ class TaskListViewModelTest {
         repository = TaskRepository(dao, FakeReminderScheduler(), FakeWidgetUpdater(), clock)
     }
 
+    private fun TestScope.observedViewModel(
+        initialFilter: TaskFilter = TaskFilter.ALL_ACTIVE,
+        notificationsAllowed: () -> Boolean = { true }
+    ): TaskListViewModel {
+        val model = TaskListViewModel(repository, clock, notificationsAllowed, initialFilter)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect() }
+        return model
+    }
+
     @After
     fun tearDown() {
         Dispatchers.resetMain()
@@ -46,7 +60,7 @@ class TaskListViewModelTest {
         repository.createTask(title = "today task", dueDate = today)
         repository.createTask(title = "no date task")
 
-        val viewModel = TaskListViewModel(repository, clock, initialFilter = TaskFilter.TODAY)
+        val viewModel = observedViewModel(initialFilter = TaskFilter.TODAY)
 
         assertEquals(setOf("today task"), viewModel.uiState.value.tasks.map { it.title }.toSet())
 
@@ -57,7 +71,7 @@ class TaskListViewModelTest {
 
     @Test
     fun `completing a task removes it from the active list and emits an undo event`() = runTest {
-        val viewModel = TaskListViewModel(repository, clock, initialFilter = TaskFilter.ALL_ACTIVE)
+        val viewModel = observedViewModel()
         val id = repository.createTask(title = "to complete")
 
         viewModel.events.test {
@@ -75,7 +89,7 @@ class TaskListViewModelTest {
     fun `undoComplete restores a completed task`() = runTest {
         val id = repository.createTask(title = "task")
         repository.completeTask(id)
-        val viewModel = TaskListViewModel(repository, clock, initialFilter = TaskFilter.ALL_ACTIVE)
+        val viewModel = observedViewModel()
 
         viewModel.undoComplete(id)
 
@@ -85,8 +99,8 @@ class TaskListViewModelTest {
 
     @Test
     fun `uiState reports whether notifications are allowed`() = runTest {
-        val denied = TaskListViewModel(repository, clock, notificationsAllowed = { false })
-        val granted = TaskListViewModel(repository, clock, notificationsAllowed = { true })
+        val denied = observedViewModel(notificationsAllowed = { false })
+        val granted = observedViewModel(notificationsAllowed = { true })
 
         assertFalse(denied.uiState.value.notificationsAllowed)
         assertTrue(granted.uiState.value.notificationsAllowed)

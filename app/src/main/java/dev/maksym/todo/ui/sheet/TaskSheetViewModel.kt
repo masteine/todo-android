@@ -181,7 +181,7 @@ class TaskSheetViewModel(
                 reminderDate = state.reminderDate
             )
         } else {
-            repository.updateTask(state.toTask(original, trimmedTitle))
+            repository.updateTask(state.toTask(original, trimmedTitle), original)
         }
     }
 

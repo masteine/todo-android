@@ -6,13 +6,13 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -51,8 +51,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,6 +79,7 @@ import dev.maksym.todo.di.rememberAppContainer
 import dev.maksym.todo.domain.TaskFilter
 import dev.maksym.todo.domain.defaultsFor
 import dev.maksym.todo.reminders.SystemPermissionRequester
+import dev.maksym.todo.ui.calendar.CalendarSyncDialog
 import dev.maksym.todo.ui.components.EmptyKind
 import dev.maksym.todo.ui.components.EmptyState
 import dev.maksym.todo.ui.sheet.TaskSheet
@@ -105,8 +107,11 @@ fun TaskListScreen(onOpenArchive: () -> Unit, openTaskId: Long? = null, onOpenTa
     val sheetViewModel: TaskSheetViewModel = viewModel(
         factory = TaskSheetViewModel.factory(container.taskRepository, container.clock, permissionRequester)
     )
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var reordering by rememberSaveable(uiState.filter) { mutableStateOf(false) }
+    BackHandler(enabled = reordering) { reordering = false }
     var sheetVisible by rememberSaveable { mutableStateOf(false) }
+    var calendarVisible by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val completedTemplate = stringResource(R.string.snackbar_completed)
     val undoLabel = stringResource(R.string.snackbar_undo)
@@ -214,6 +219,10 @@ fun TaskListScreen(onOpenArchive: () -> Unit, openTaskId: Long? = null, onOpenTa
             val openCount = uiState.tasks.count { it.id !in completing }
             TodoHeader(
                 subtitle = "${formatHeaderDate(uiState.today)} · ${formatTaskCount(openCount)}",
+                reordering = reordering,
+                canReorder = openCount > 1 && completing.isEmpty(),
+                onToggleReorder = { reordering = !reordering },
+                onOpenCalendar = { calendarVisible = true },
                 onOpenArchive = onOpenArchive
             )
             FilterRow(selected = uiState.filter, count = openCount, onSelect = viewModel::setFilter)
@@ -229,12 +238,12 @@ fun TaskListScreen(onOpenArchive: () -> Unit, openTaskId: Long? = null, onOpenTa
                     )
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().testTag("task_list"),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    items(uiState.tasks, key = { it.id }) { task ->
+                key(uiState.filter) {
+                    TaskDragList(
+                        tasks = uiState.tasks,
+                        enabled = completing.isEmpty(),
+                        onDrop = viewModel::moveTaskTo
+                    ) { index, task, rowModifier ->
                         TaskRow(
                             task = task,
                             today = uiState.today,
@@ -254,7 +263,10 @@ fun TaskListScreen(onOpenArchive: () -> Unit, openTaskId: Long? = null, onOpenTa
                                 sheetViewModel.startEdit(task)
                                 sheetVisible = true
                             },
-                            modifier = Modifier.animateItem()
+                            onMove = if (reordering) { offset -> viewModel.moveTask(task.id, offset) } else null,
+                            canMoveUp = index > 0 && completing.isEmpty(),
+                            canMoveDown = index < uiState.tasks.lastIndex && completing.isEmpty(),
+                            modifier = rowModifier
                         )
                     }
                 }
@@ -269,10 +281,20 @@ fun TaskListScreen(onOpenArchive: () -> Unit, openTaskId: Long? = null, onOpenTa
             onDismiss = { sheetVisible = false }
         )
     }
+    if (calendarVisible) {
+        CalendarSyncDialog(onDismiss = { calendarVisible = false })
+    }
 }
 
 @Composable
-private fun TodoHeader(subtitle: String, onOpenArchive: () -> Unit) {
+private fun TodoHeader(
+    subtitle: String,
+    reordering: Boolean,
+    canReorder: Boolean,
+    onToggleReorder: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenArchive: () -> Unit
+) {
     Column {
         Row(
             modifier = Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 8.dp),
@@ -284,6 +306,25 @@ private fun TodoHeader(subtitle: String, onOpenArchive: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f).semantics { heading() }
             )
+            IconButton(
+                onClick = onToggleReorder,
+                enabled = reordering || canReorder,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    if (reordering) Icons.Filled.Check else Icons.Outlined.SwapVert,
+                    contentDescription = stringResource(
+                        if (reordering) R.string.action_finish_reorder else R.string.action_reorder
+                    )
+                )
+            }
+            IconButton(onClick = onOpenCalendar, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.Outlined.CalendarMonth,
+                    contentDescription = stringResource(R.string.google_calendar),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             IconButton(onClick = onOpenArchive, modifier = Modifier.size(48.dp)) {
                 Icon(
                     Icons.Outlined.Archive,
@@ -415,7 +456,7 @@ private fun CompletedSnackbar(data: SnackbarData) {
 // USE_EXACT_ALARM, which is granted automatically and can't be revoked.
 @Composable
 private fun ExactAlarmBanner() {
-    if (Build.VERSION.SDK_INT !in Build.VERSION_CODES.S..Build.VERSION_CODES.S_V2) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || Build.VERSION.SDK_INT > Build.VERSION_CODES.S_V2) return
     val context = LocalContext.current
     val alarmManager = remember { context.getSystemService(Context.ALARM_SERVICE) as AlarmManager }
     if (alarmManager.canScheduleExactAlarms()) return

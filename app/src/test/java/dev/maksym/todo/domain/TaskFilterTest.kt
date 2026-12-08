@@ -20,9 +20,7 @@ class TaskFilterTest {
 
     @Test
     fun `task due today with a reminder time still matches TODAY`() {
-        // dueTime is not a matches() parameter: the invariant (dueTime != null implies dueDate != null)
-        // guarantees dueDate = today is enough to place such a task in TODAY.
-        assertEquals(true, TaskFilter.TODAY.matches(today, priority = 0, today = today))
+        assertEquals(true, TaskFilter.TODAY.matches(today, priority = 0, today = today, dueTime = 420, minute = 600))
     }
 
     @Test
@@ -42,9 +40,13 @@ class TaskFilterTest {
     }
 
     @Test
-    fun `ALL_ACTIVE matches everything regardless of date or priority`() {
+    fun `ALL_ACTIVE includes undated and unexpired tasks through their due minute`() {
         assertEquals(true, TaskFilter.ALL_ACTIVE.matches(null, priority = 0, today = today))
         assertEquals(true, TaskFilter.ALL_ACTIVE.matches(plusSeven, priority = 1, today = today))
-        assertEquals(true, TaskFilter.ALL_ACTIVE.matches(yesterday, priority = 0, today = today))
+        assertEquals(false, TaskFilter.ALL_ACTIVE.matches(yesterday, priority = 0, today = today))
+        assertEquals(true, TaskFilter.ALL_ACTIVE.matches(today, 0, today, dueTime = null, minute = 1439))
+        assertEquals(false, TaskFilter.ALL_ACTIVE.matches(today, 1, today, dueTime = 594, minute = 595))
+        assertEquals(true, TaskFilter.ALL_ACTIVE.matches(today, 0, today, dueTime = 595, minute = 595))
+        assertEquals(true, TaskFilter.ALL_ACTIVE.matches(today, 0, today, dueTime = 596, minute = 595))
     }
 }

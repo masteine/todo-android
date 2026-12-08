@@ -17,6 +17,7 @@ import androidx.test.uiautomator.Until
 import dev.maksym.todo.TodoApp
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -94,11 +95,11 @@ class WidgetHarnessTest {
             device.wait(Until.hasObject(By.textContains(taskTitle)), 5_000)
         )
 
-        val checkBox = device.findObject(By.clazz("android.widget.CheckBox"))
-        assertTrue("Expected a CheckBox in the widget content", checkBox != null)
+        val completeButton = device.findObject(By.desc("Позначити виконаним: $taskTitle"))
+        assertTrue("Expected a completion action for the seeded task", completeButton != null)
         val clickAt = System.nanoTime()
         Log.d("TodoPerf", "WidgetHarnessTest:beforeClick")
-        checkBox.click()
+        completeButton.click()
 
         val gone = device.wait(Until.gone(By.textContains(taskTitle)), 20_000)
         val elapsedMs = (System.nanoTime() - clickAt) / 1_000_000
@@ -113,6 +114,24 @@ class WidgetHarnessTest {
             "Expected the completed task to show up in the archive",
             archived.any { it.title == taskTitle }
         )
+    }
+
+    @Test
+    fun tappingTodayShowsTomorrowAndItsTasks() {
+        val app = context.applicationContext as TodoApp
+        val tomorrowTitle = "Tomorrow $taskTitle"
+        runBlocking {
+            val tomorrow = LocalDate.now(app.container.clock).plusDays(1).toEpochDay()
+            app.container.taskRepository.createTask(title = tomorrowTitle, dueDate = tomorrow)
+        }
+
+        assertTrue(device.wait(Until.hasObject(By.text(taskTitle)), 15_000))
+        assertFalse(device.hasObject(By.text(tomorrowTitle)))
+        device.findObject(By.text("Сьогодні")).click()
+
+        assertTrue(device.wait(Until.hasObject(By.text("Завтра")), 15_000))
+        assertTrue(device.wait(Until.hasObject(By.text(tomorrowTitle)), 15_000))
+        assertFalse(device.hasObject(By.text(taskTitle)))
     }
 
     companion object {

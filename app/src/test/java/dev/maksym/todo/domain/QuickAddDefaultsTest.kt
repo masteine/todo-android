@@ -16,6 +16,11 @@ class QuickAddDefaultsTest {
     }
 
     @Test
+    fun `TOMORROW defaults to the next calendar day at normal priority`() {
+        assertEquals(QuickAddDefaults(dueDate = today + 1), defaultsFor(TaskFilter.TOMORROW, today))
+    }
+
+    @Test
     fun `WEEK_PRIORITY defaults to high priority without a date`() {
         val defaults = defaultsFor(TaskFilter.WEEK_PRIORITY, today)
         assertNull(defaults.dueDate)

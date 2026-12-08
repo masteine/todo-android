@@ -2,6 +2,7 @@ package dev.maksym.todo.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,12 +26,11 @@ class WidgetConfigActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setResult(Activity.RESULT_CANCELED)
-
-        appWidgetId = intent.extras?.getInt(
+        appWidgetId = intent.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
-        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        )
+        setWidgetResult(Activity.RESULT_CANCELED)
 
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
             finish()
@@ -42,7 +42,7 @@ class WidgetConfigActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Column {
-                        TaskFilter.entries.forEach { filter ->
+                        widgetFilterOrder.forEach { filter ->
                             TextButton(onClick = { scope.launch { applyFilter(filter) } }) {
                                 Text(filterLabelFor(filter))
                             }
@@ -59,14 +59,19 @@ class WidgetConfigActivity : ComponentActivity() {
             prefs.toMutablePreferences().apply { this[FILTER_PREF_KEY] = filter.ordinal }
         }
         TodoWidget().update(this, glanceId)
-        setResult(Activity.RESULT_OK)
+        setWidgetResult(Activity.RESULT_OK)
         finish()
+    }
+
+    private fun setWidgetResult(code: Int) {
+        setResult(code, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
     }
 }
 
 private fun filterLabelFor(filter: TaskFilter): String = when (filter) {
     TaskFilter.TODAY -> "Сьогодні"
+    TaskFilter.TOMORROW -> "Завтра"
     TaskFilter.WEEK_PRIORITY -> "Пріоритетні на тиждень"
     TaskFilter.NO_DATE -> "Без дати"
-    TaskFilter.ALL_ACTIVE -> "Усі"
+    TaskFilter.ALL_ACTIVE -> "Всі"
 }

@@ -21,6 +21,7 @@ class RescheduleReceiver : BroadcastReceiver() {
             try {
                 withTimeout(9.seconds) {
                     handle(app.container.reminderScheduler)
+                    app.container.calendarSync.sync()
                 }
             } finally {
                 pendingResult.finish()

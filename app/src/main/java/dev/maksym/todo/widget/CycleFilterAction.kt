@@ -6,14 +6,13 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
-import dev.maksym.todo.domain.TaskFilter
 
 class CycleFilterAction : ActionCallback {
 
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-            val current = TaskFilter.entries[prefs[FILTER_PREF_KEY] ?: TaskFilter.TODAY.ordinal]
-            val next = TaskFilter.entries[(current.ordinal + 1) % TaskFilter.entries.size]
+            val currentIndex = widgetFilterOrder.indexOf(filterOf(prefs))
+            val next = widgetFilterOrder[(currentIndex + 1) % widgetFilterOrder.size]
             prefs.toMutablePreferences().apply { this[FILTER_PREF_KEY] = next.ordinal }
         }
         TodoWidget().update(context, glanceId)

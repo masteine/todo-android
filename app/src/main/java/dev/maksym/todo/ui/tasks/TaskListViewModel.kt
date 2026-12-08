@@ -55,10 +55,20 @@ class TaskListViewModel(
                 )
             }
         }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, TaskListUiState(filter = initialFilter))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), TaskListUiState(filter = initialFilter))
 
     fun setFilter(newFilter: TaskFilter) {
         filter.value = newFilter
+    }
+
+    fun moveTask(taskId: Long, offset: Int) {
+        val tab = uiState.value.filter
+        viewModelScope.launch { repository.moveTask(tab, taskId, offset) }
+    }
+
+    fun moveTaskTo(taskId: Long, targetId: Long) {
+        val tab = uiState.value.filter
+        viewModelScope.launch { repository.moveTaskTo(tab, taskId, targetId) }
     }
 
     fun completeTask(id: Long) {
