@@ -25,6 +25,9 @@ GEMINI.md
 /.github/copilot-instructions.md
 /.github/instructions/
 
+# Local project goals
+/GOALS.md
+
 # Credentials and signing material
 .env
 .env.*
