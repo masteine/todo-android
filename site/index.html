@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14172a">
+  <meta name="description" content="Завантажте Todo Android і перегляньте історію оновлень українською.">
+  <title>Todo Android — завантаження та оновлення</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./releases.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="wordmark" href="#top"><span class="app-mark" aria-hidden="true"></span>Todo Android</a>
+      <nav aria-label="Навігація сторінкою">
+        <a href="#releases">Оновлення</a>
+        <a href="#install">Встановлення</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <h1 id="hero-title">Todo <span>Android</span></h1>
+          <p class="hero-description">Завдання, нагадування й швидкий доступ із віджета.</p>
+          <a class="download" id="download-apk" aria-disabled="true">
+            <span class="download-arrow" aria-hidden="true">↓</span> Завантажити APK
+          </a>
+          <p class="download-info" id="download-info" role="status">Android 11 і новіші</p>
+        </div>
+        <div class="art" aria-hidden="true">
+          <div class="art-grid"></div>
+          <div class="art-orbit"></div>
+          <div class="app-mark app-mark-large"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap content">
+      <section class="releases" id="releases" aria-labelledby="releases-title">
+        <h2 id="releases-title">Історія змін</h2>
+        <p class="release-status" id="release-status" role="status"></p>
+        <button class="retry" id="retry" type="button" hidden>Спробувати ще раз</button>
+        <noscript><p>Перегляньте APK та опис змін у <a href="https://github.com/masteine/todo-android/releases">GitHub Releases</a>.</p></noscript>
+        <div id="release-list"></div>
+      </section>
+
+      <aside class="install" id="install" aria-labelledby="install-title">
+        <h2 id="install-title">Як встановити</h2>
+        <p>Потрібен Android 11 або новіший.</p>
+        <ol>
+          <li>Завантажте та відкрийте APK на телефоні.</li>
+          <li>Якщо Android попросить, дозвольте встановлення з цього джерела.</li>
+          <li>Підтвердьте встановлення.</li>
+        </ol>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="wrap footer">
+    <span>Todo Android</span>
+    <a href="https://github.com/masteine/todo-android/releases">GitHub Releases <span aria-hidden="true">↗</span></a>
+  </footer>
+</body>
+</html>

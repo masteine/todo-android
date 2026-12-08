@@ -4,7 +4,7 @@ Todo Android — застосунок для завдань і нагадува�
 
 ## Встановлення
 
-Відкрийте потрібну версію на сторінці [GitHub Releases](https://github.com/masteine/todo-android/releases), завантажте `todo-android-vX.Y.Z.apk` з розділу **Assets** і відкрийте його на телефоні. Якщо Android попросить дозвіл на встановлення з цього джерела, надайте його для застосунку, з якого відкриваєте APK.
+Завантажте останній APK зі [сторінки Todo Android](https://masteine.github.io/todo-android/) та відкрийте його на телефоні. Якщо Android попросить дозвіл на встановлення з цього джерела, надайте його для застосунку, з якого відкриваєте APK. Попередні версії також доступні в [GitHub Releases](https://github.com/masteine/todo-android/releases).
 
 ## Локальна збірка
 
