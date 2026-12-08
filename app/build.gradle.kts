@@ -8,10 +8,18 @@ plugins {
     alias(libs.plugins.baseline.profile)
 }
 
+val releaseStoreFile = providers.environmentVariable("ANDROID_RELEASE_STORE_FILE")
 val keystoreProperties = Properties().apply {
-    val propsFile = rootProject.file("keystore.properties")
-    if (propsFile.exists()) {
-        propsFile.inputStream().use { load(it) }
+    if (releaseStoreFile.isPresent) {
+        setProperty("storeFile", releaseStoreFile.get())
+        setProperty("storePassword", providers.environmentVariable("ANDROID_RELEASE_STORE_PASSWORD").get())
+        setProperty("keyAlias", providers.environmentVariable("ANDROID_RELEASE_KEY_ALIAS").get())
+        setProperty("keyPassword", providers.environmentVariable("ANDROID_RELEASE_KEY_PASSWORD").get())
+    } else {
+        val propsFile = rootProject.file("keystore.properties")
+        if (propsFile.exists()) {
+            propsFile.inputStream().use { load(it) }
+        }
     }
 }
 
@@ -25,7 +33,7 @@ android {
         minSdk = 30
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
